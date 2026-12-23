@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.Button
@@ -22,6 +23,7 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.CircularProgressIndicator
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.LinearProgressIndicator
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity as startIntentActivity
 import androidx.glance.appwidget.appWidgetBackground
@@ -57,6 +59,11 @@ import com.egoriku.opencodegostatus.data.WidgetState
 import com.egoriku.opencodegostatus.ui.MainActivity
 
 class OpenCodeGoWidget : GlanceAppWidget() {
+    // Single size mode always reports the minimum widget size via LocalSize, so the
+    // layout could never react to resizing. Responsive lets the launcher pick a
+    // pre-composed bucket and gives each bucket its real height.
+    override val sizeMode: SizeMode = SizeMode.Responsive(WIDGET_SIZES)
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appContext = context.applicationContext
         val store = SettingsStore(appContext)
@@ -66,6 +73,16 @@ class OpenCodeGoWidget : GlanceAppWidget() {
         provideContent {
             WidgetContent(state = state, strings = strings, language = language)
         }
+    }
+
+    private companion object {
+        val WIDGET_SIZES = setOf(
+            DpSize(220.dp, 110.dp),
+            DpSize(220.dp, 160.dp),
+            DpSize(220.dp, 210.dp),
+            DpSize(220.dp, 260.dp),
+            DpSize(220.dp, 320.dp),
+        )
     }
 }
 
@@ -90,15 +107,23 @@ private object WidgetColors {
 @Composable
 private fun WidgetContent(state: WidgetState, strings: AppStrings, language: AppLanguage) {
     val colors = WidgetColors
+    val size = LocalSize.current
+    val isTall = size.height >= 250.dp
+    val showResets = size.height >= 160.dp
+    val compact = !showResets
+
     Column(
         modifier = GlanceModifier.fillMaxSize()
             .appWidgetBackground()
             .background(colors.background)
             .cornerRadius(24.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(
+                horizontal = if (isTall) 18.dp else 16.dp,
+                vertical = if (isTall) 16.dp else if (compact) 10.dp else 12.dp,
+            ),
     ) {
-        Header(state, strings, language)
-        Spacer(GlanceModifier.height(7.dp))
+        Header(state, strings, language, compact = compact)
+        Spacer(GlanceModifier.height(if (isTall) 12.dp else if (compact) 4.dp else 7.dp))
 
         val snapshot = state.snapshot
         if (snapshot == null) {
@@ -118,12 +143,49 @@ private fun WidgetContent(state: WidgetState, strings: AppStrings, language: App
                 Spacer(GlanceModifier.height(4.dp))
             }
 
-            val showResets = LocalSize.current.height >= 215.dp
-            snapshot.windows.forEachIndexed { index, window ->
-                if (index > 0) Spacer(GlanceModifier.height(8.dp))
-                MeterBlock(window, strings, language, colors, showResets)
+            if (isTall) {
+                // Spread the three meters evenly over the whole height instead of
+                // leaving a large empty gap between the meters and the footer.
+                Column(
+                    modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+                ) {
+                    snapshot.windows.forEach { window ->
+                        Column(
+                            modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MeterBlock(
+                                window = window,
+                                strings = strings,
+                                language = language,
+                                colors = colors,
+                                showResets = true,
+                                large = true,
+                            )
+                        }
+                    }
+                }
+            } else {
+                Column(
+                    modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    snapshot.windows.forEachIndexed { index, window ->
+                        if (index > 0) {
+                            Spacer(GlanceModifier.height(if (showResets) 10.dp else 5.dp))
+                        }
+                        MeterBlock(
+                            window = window,
+                            strings = strings,
+                            language = language,
+                            colors = colors,
+                            showResets = showResets,
+                            large = false,
+                        )
+                    }
+                }
             }
-            Spacer(GlanceModifier.defaultWeight())
+            Spacer(GlanceModifier.height(if (isTall) 10.dp else 6.dp))
         }
 
         Footer(state, strings, language)
@@ -131,7 +193,12 @@ private fun WidgetContent(state: WidgetState, strings: AppStrings, language: App
 }
 
 @Composable
-private fun Header(state: WidgetState, strings: AppStrings, language: AppLanguage) {
+private fun Header(
+    state: WidgetState,
+    strings: AppStrings,
+    language: AppLanguage,
+    compact: Boolean,
+) {
     val colors = WidgetColors
     Row(
         modifier = GlanceModifier.fillMaxWidth(),
@@ -141,7 +208,7 @@ private fun Header(state: WidgetState, strings: AppStrings, language: AppLanguag
             text = strings.appName,
             style = TextStyle(
                 color = colors.primaryText,
-                fontSize = 14.sp,
+                fontSize = if (compact) 13.sp else 14.sp,
                 fontWeight = FontWeight.Bold,
             ),
             maxLines = 1,
@@ -237,12 +304,19 @@ private fun MeterBlock(
     language: AppLanguage,
     colors: WidgetColors,
     showResets: Boolean,
+    large: Boolean,
 ) {
     val accent = when (window.level) {
         UsageLevel.NORMAL -> colors.normal
         UsageLevel.WARNING -> colors.warning
         UsageLevel.CRITICAL -> colors.critical
     }
+    val titleSize = if (large) 14.sp else if (showResets) 12.sp else 11.sp
+    val usedSize = if (large) 11.sp else if (showResets) 10.sp else 9.sp
+    val percentSize = if (large) 15.sp else if (showResets) 12.sp else 11.sp
+    val resetsSize = if (large) 10.sp else 9.sp
+    val progressHeight = if (large) 6.dp else 4.dp
+    val innerGap = if (large) 4.dp else 3.dp
 
     Column(modifier = GlanceModifier.fillMaxWidth()) {
         Row(
@@ -253,7 +327,7 @@ private fun MeterBlock(
                 text = strings.windowTitle(window.id),
                 style = TextStyle(
                     color = colors.primaryText,
-                    fontSize = 12.sp,
+                    fontSize = titleSize,
                     fontWeight = FontWeight.Medium,
                 ),
                 maxLines = 1,
@@ -261,7 +335,7 @@ private fun MeterBlock(
             )
             Text(
                 text = "${window.usedFormatted} / ${window.limitFormatted}",
-                style = TextStyle(color = colors.secondaryText, fontSize = 10.sp),
+                style = TextStyle(color = colors.secondaryText, fontSize = usedSize),
                 maxLines = 1,
                 modifier = GlanceModifier.padding(end = 6.dp),
             )
@@ -269,28 +343,28 @@ private fun MeterBlock(
                 text = "${window.percent}%",
                 style = TextStyle(
                     color = accent,
-                    fontSize = 12.sp,
+                    fontSize = percentSize,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.End,
                 ),
                 maxLines = 1,
-                modifier = GlanceModifier.width(38.dp),
+                modifier = GlanceModifier.width(42.dp),
             )
         }
-        Spacer(GlanceModifier.height(3.dp))
+        Spacer(GlanceModifier.height(innerGap))
         LinearProgressIndicator(
             progress = window.progress.toFloat(),
-            modifier = GlanceModifier.fillMaxWidth().height(4.dp),
+            modifier = GlanceModifier.fillMaxWidth().height(progressHeight),
             color = accent,
             backgroundColor = colors.track,
         )
         if (showResets) {
-            Spacer(GlanceModifier.height(3.dp))
+            Spacer(GlanceModifier.height(innerGap))
             Text(
                 text = strings.resets(
                     Localization.formatSkeleton(window.resetsAtEpochMillis, "MMMdjmm", language),
                 ),
-                style = TextStyle(color = colors.tertiaryText, fontSize = 9.sp),
+                style = TextStyle(color = colors.tertiaryText, fontSize = resetsSize),
                 maxLines = 1,
                 modifier = GlanceModifier.padding(start = 1.dp),
             )
