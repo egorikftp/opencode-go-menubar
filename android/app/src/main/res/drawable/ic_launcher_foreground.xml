@@ -3,20 +3,44 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Gauge arc segments: normal / warning / critical -->
     <path
-        android:pathData="M54,32 A22,22 0 1,1 53.9,32"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="7"
-        android:strokeLineCap="round"
+        android:pathData="M37.03,70.97 A24,24 0 0,1 37.03,37.03"
+        android:strokeColor="#FFA8E6C1"
+        android:strokeWidth="6.3"
+        android:strokeLineCap="butt"
         android:fillColor="#00000000" />
     <path
-        android:pathData="M54,54 L54,40"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="7"
-        android:strokeLineCap="round" />
+        android:pathData="M37.03,37.03 A24,24 0 0,1 70.97,37.03"
+        android:strokeColor="#FFFFD166"
+        android:strokeWidth="6.3"
+        android:strokeLineCap="butt"
+        android:fillColor="#00000000" />
     <path
-        android:pathData="M54,54 L64,60"
+        android:pathData="M70.97,37.03 A24,24 0 0,1 70.97,70.97"
+        android:strokeColor="#FFFF8A80"
+        android:strokeWidth="6.3"
+        android:strokeLineCap="butt"
+        android:fillColor="#00000000" />
+    <!-- Rounded outer caps -->
+    <path
+        android:pathData="M37.03,67.82 a3.15,3.15 0 1,0 0,6.3 a3.15,3.15 0 1,0 0,-6.3"
+        android:fillColor="#FFA8E6C1" />
+    <path
+        android:pathData="M70.97,67.82 a3.15,3.15 0 1,0 0,6.3 a3.15,3.15 0 1,0 0,-6.3"
+        android:fillColor="#FFFF8A80" />
+    <!-- Needle -->
+    <path
+        android:pathData="M54,54 L61.04,40.19"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="7"
-        android:strokeLineCap="round" />
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <!-- Hub -->
+    <path
+        android:pathData="M54,50.3 a3.7,3.7 0 1,0 0,7.4 a3.7,3.7 0 1,0 0,-7.4"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M54,52.4 a1.6,1.6 0 1,0 0,3.2 a1.6,1.6 0 1,0 0,-3.2"
+        android:fillColor="#FF1F5A42" />
 </vector>
