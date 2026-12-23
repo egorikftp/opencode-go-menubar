@@ -23,5 +23,6 @@
 "meter.resets" = "Resets %@";
 "error.notConfigured" = "No API key — set it in Settings";
 "error.invalidKey" = "Invalid API key";
+"error.invalidResponse" = "Unexpected server response";
 "error.server" = "Server error (%ld)";
 "error.other" = "Error: %@";

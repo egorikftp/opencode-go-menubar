@@ -64,6 +64,7 @@ final class Localization: ObservableObject {
         switch error {
         case .notConfigured: return t("error.notConfigured")
         case .invalidKey: return t("error.invalidKey")
+        case .invalidResponse: return t("error.invalidResponse")
         case .server(let code): return t("error.server", code)
         case .other(let detail): return t("error.other", detail)
         }
