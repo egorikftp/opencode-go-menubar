@@ -12,7 +12,7 @@
     <string name="widget_until">Период до %1$s</string>
     <string name="widget_resets">Сброс %1$s</string>
     <string name="widget_updated">Обновлено в %1$s</string>
-    <string name="widget_no_key">Ключ не задан — укажите API-ключ в настройках</string>
+    <string name="widget_no_key">Вход не выполнен — откройте настройки</string>
     <string name="widget_loading">Загрузка…</string>
     <string name="widget_stale">Прошлые данные</string>
     <string name="widget_stale_updated">Прошлые данные · %1$s</string>
@@ -39,12 +39,22 @@
     <string name="interval_1h">1 час</string>
     <string name="interval_3h">3 часа</string>
     <string name="interval_1d">Раз в сутки</string>
-    <string name="settings_api_key">API-ключ</string>
+    <string name="settings_account">Аккаунт OpenCode</string>
+    <string name="settings_sign_in">Войти через OpenCode</string>
+    <string name="settings_sign_out">Выйти</string>
+    <string name="settings_signed_in">Вход через OpenCode выполнен</string>
+    <string name="settings_device_code">Введите этот код на странице OpenCode:</string>
+    <string name="settings_open_page">Открыть страницу</string>
+    <string name="settings_cancel">Отмена</string>
+    <string name="settings_signing_in">Ожидание подтверждения…</string>
+    <string name="settings_sign_in_error">Не удалось войти: %1$s</string>
+    <string name="settings_api_key">API-ключ (резерв)</string>
     <string name="settings_api_key_placeholder">Вставьте ключ</string>
-    <string name="settings_api_key_hint">Отправляется только на opencode.ai как Bearer-токен. Хранится на устройстве.</string>
+    <string name="settings_api_key_hint">Используется, когда OAuth не подключён. Отправляется только на opencode.ai как Bearer-токен. Хранится на устройстве.</string>
 
-    <string name="error_not_configured">Ключ не задан — укажите API-ключ в настройках</string>
+    <string name="error_not_configured">Вход не выполнен — войдите или укажите API-ключ</string>
     <string name="error_invalid_key">Неверный API-ключ</string>
+    <string name="error_session_expired">Сессия истекла — войдите снова</string>
     <string name="error_invalid_response">Неожиданный ответ сервера</string>
     <string name="error_network">Ошибка сети: %1$s</string>
     <string name="error_server">Ошибка сервера (%1$d)</string>

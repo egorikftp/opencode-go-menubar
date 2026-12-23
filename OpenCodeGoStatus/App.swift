@@ -6,6 +6,7 @@ import SwiftUI
 enum StatusError: Error {
     case notConfigured
     case invalidKey
+    case sessionExpired
     case invalidResponse
     case server(Int)
     case other(String)
@@ -17,6 +18,11 @@ enum StatusError: Error {
 final class StatusModel: ObservableObject {
     static let apiKeyKey = "apiKey"
     static let refreshIntervalKey = "refreshInterval"
+    static let oauthAccessKey = "oauthAccessToken"
+    static let oauthRefreshKey = "oauthRefreshToken"
+    static let oauthExpiresAtKey = "oauthExpiresAt"
+    static let oauthOrgIdKey = "oauthOrgId"
+    static let oauthEmailKey = "oauthEmail"
 
     struct RefreshOption: Identifiable {
         let key: String
@@ -38,6 +44,12 @@ final class StatusModel: ObservableObject {
     @Published var error: StatusError?
     @Published var lastUpdated: Date?
 
+    @Published var signedIn: Bool
+    @Published var oauthEmail: String?
+    @Published var deviceLogin: DeviceAuthorization?
+    @Published var signInPending = false
+    @Published var signInError: String?
+
     @Published var apiKey: String {
         didSet { UserDefaults.standard.set(apiKey, forKey: Self.apiKeyKey) }
     }
@@ -57,11 +69,23 @@ final class StatusModel: ObservableObject {
     }
 
     private var timer: Timer?
+    private var signInTask: Task<Void, Never>?
+
+    private var hasOAuth: Bool {
+        !storedAccessToken.isEmpty || !storedRefreshToken.isEmpty
+    }
+
+    private var hasCredentials: Bool {
+        hasOAuth || !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     init() {
         let stored = UserDefaults.standard.double(forKey: Self.refreshIntervalKey)
         refreshInterval = stored > 0 ? stored : 1800
         apiKey = UserDefaults.standard.string(forKey: Self.apiKeyKey) ?? ""
+        signedIn = !(UserDefaults.standard.string(forKey: Self.oauthAccessKey) ?? "").isEmpty
+            || !(UserDefaults.standard.string(forKey: Self.oauthRefreshKey) ?? "").isEmpty
+        oauthEmail = UserDefaults.standard.string(forKey: Self.oauthEmailKey)
         refresh()
         scheduleTimer()
     }
@@ -73,37 +97,250 @@ final class StatusModel: ObservableObject {
         }
     }
 
+    // MARK: OAuth session
+
+    private var storedAccessToken: String {
+        UserDefaults.standard.string(forKey: Self.oauthAccessKey) ?? ""
+    }
+
+    private var storedRefreshToken: String {
+        UserDefaults.standard.string(forKey: Self.oauthRefreshKey) ?? ""
+    }
+
+    private var storedExpiresAt: TimeInterval {
+        UserDefaults.standard.double(forKey: Self.oauthExpiresAtKey)
+    }
+
+    private var storedOrgId: String? {
+        UserDefaults.standard.string(forKey: Self.oauthOrgIdKey)
+    }
+
+    private func saveOAuth(
+        accessToken: String,
+        refreshToken: String,
+        expiresAt: TimeInterval,
+        orgId: String?,
+        email: String?
+    ) {
+        let defaults = UserDefaults.standard
+        defaults.set(accessToken, forKey: Self.oauthAccessKey)
+        defaults.set(refreshToken, forKey: Self.oauthRefreshKey)
+        defaults.set(expiresAt, forKey: Self.oauthExpiresAtKey)
+        defaults.set(orgId, forKey: Self.oauthOrgIdKey)
+        defaults.set(email, forKey: Self.oauthEmailKey)
+        oauthEmail = email
+    }
+
+    private func clearOAuthSession() {
+        let defaults = UserDefaults.standard
+        defaults.removeObject(forKey: Self.oauthAccessKey)
+        defaults.removeObject(forKey: Self.oauthRefreshKey)
+        defaults.removeObject(forKey: Self.oauthExpiresAtKey)
+        defaults.removeObject(forKey: Self.oauthOrgIdKey)
+        defaults.removeObject(forKey: Self.oauthEmailKey)
+        signedIn = false
+        oauthEmail = nil
+    }
+
+    func startSignIn() {
+        guard !signInPending else { return }
+        signInError = nil
+        deviceLogin = nil
+        signInPending = true
+        signInTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let device = try await OAuthClient.requestDeviceCode()
+                self.deviceLogin = device
+                if let url = URL(string: device.verificationUrl) {
+                    NSWorkspace.shared.open(url)
+                }
+                var interval = device.intervalSeconds
+                signInLoop: while !Task.isCancelled {
+                    if Date() >= device.expiresAt {
+                        self.signInError = "expired_token"
+                        break signInLoop
+                    }
+                    try await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
+                    let result = try await OAuthClient.pollToken(deviceCode: device.deviceCode)
+                    switch result.error {
+                    case nil:
+                        if let token = result.accessToken, !token.isEmpty,
+                           await self.completeSignIn(result) {
+                            self.deviceLogin = nil
+                            self.refresh()
+                            break signInLoop
+                        }
+                        self.signInError = "invalid_response"
+                        break signInLoop
+                    case "authorization_pending":
+                        continue
+                    case "slow_down":
+                        interval += 5
+                    default:
+                        self.signInError = result.errorDescription ?? result.error
+                        break signInLoop
+                    }
+                }
+            } catch is CancellationError {
+                // Cancelled by the user.
+            } catch {
+                if !Task.isCancelled {
+                    self.signInError = error.localizedDescription
+                }
+            }
+            self.signInPending = false
+            if self.signInError != nil {
+                self.deviceLogin = nil
+            }
+        }
+    }
+
+    func cancelSignIn() {
+        signInTask?.cancel()
+        signInTask = nil
+        signInPending = false
+        deviceLogin = nil
+        signInError = nil
+    }
+
+    func signOut() {
+        signInTask?.cancel()
+        signInTask = nil
+        signInPending = false
+        deviceLogin = nil
+        signInError = nil
+        clearOAuthSession()
+        refresh()
+    }
+
+    private func completeSignIn(_ token: OAuthTokenResult) async -> Bool {
+        guard let access = token.accessToken, !access.isEmpty else { return false }
+        let refresh = token.refreshToken.flatMap { $0.isEmpty ? nil : $0 } ?? storedRefreshToken
+        guard !refresh.isEmpty else { return false }
+        let email = await OAuthClient.fetchEmail(accessToken: access) ?? oauthEmail
+        saveOAuth(
+            accessToken: access,
+            refreshToken: refresh,
+            expiresAt: Date().timeIntervalSince1970 + TimeInterval(token.expiresInSeconds),
+            orgId: token.orgId ?? storedOrgId,
+            email: email
+        )
+        signedIn = true
+        return true
+    }
+
+    private func freshAccessToken(force: Bool) async throws -> String? {
+        guard hasOAuth else { return nil }
+        let access = storedAccessToken
+        if !force, !access.isEmpty, storedExpiresAt > Date().timeIntervalSince1970 + 300 {
+            return access
+        }
+        let refresh = storedRefreshToken
+        guard !refresh.isEmpty else {
+            clearOAuthSession()
+            throw AuthFailure("signed_out", signedOut: true)
+        }
+        let (status, result) = try await OAuthClient.refresh(refreshToken: refresh)
+        if status == 401 || result.error == "invalid_grant" {
+            clearOAuthSession()
+            throw AuthFailure("signed_out", signedOut: true)
+        }
+        guard status == 200, let newAccess = result.accessToken, !newAccess.isEmpty else {
+            throw AuthFailure(result.errorDescription ?? result.error ?? "HTTP \(status)")
+        }
+        let rotated = result.refreshToken.flatMap { $0.isEmpty ? nil : $0 } ?? refresh
+        saveOAuth(
+            accessToken: newAccess,
+            refreshToken: rotated,
+            expiresAt: Date().timeIntervalSince1970 + TimeInterval(result.expiresInSeconds),
+            orgId: result.orgId ?? storedOrgId,
+            email: oauthEmail
+        )
+        return newAccess
+    }
+
+    // MARK: Status refresh
+
+    private enum FetchOutcome {
+        case ok(String)
+        case unauthorized
+        case failure(StatusError)
+    }
+
+    private func fetchStatus(token: String, orgId: String?) async -> FetchOutcome {
+        var req = URLRequest(url: URL(string: "https://opencode.ai/console/api/go/status")!)
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue("OpenCodeGoStatus-macOS/0.1", forHTTPHeaderField: "User-Agent")
+        if let orgId, !orgId.isEmpty {
+            req.setValue(orgId, forHTTPHeaderField: "x-org-id")
+        }
+        req.timeoutInterval = 20
+        do {
+            let (data, resp) = try await URLSession.shared.data(for: req)
+            guard let http = resp as? HTTPURLResponse else {
+                return .failure(.invalidResponse)
+            }
+            if http.statusCode == 401 { return .unauthorized }
+            guard http.statusCode == 200 else {
+                return .failure(.server(http.statusCode))
+            }
+            guard let body = String(data: data, encoding: .utf8) else {
+                return .failure(.invalidResponse)
+            }
+            return .ok(body)
+        } catch {
+            return .failure(.other(error.localizedDescription))
+        }
+    }
+
     func refresh() {
         Task {
             do {
+                var sessionRejected = false
+                if hasOAuth {
+                    do {
+                        if let token = try await freshAccessToken(force: false) {
+                            var outcome = await fetchStatus(token: token, orgId: storedOrgId)
+                            if case .unauthorized = outcome {
+                                let refreshed = try await freshAccessToken(force: true)
+                                if let refreshed {
+                                    outcome = await fetchStatus(token: refreshed, orgId: storedOrgId)
+                                }
+                            }
+                            switch outcome {
+                            case .ok(let body):
+                                try self.apply(body)
+                                return
+                            case .unauthorized:
+                                clearOAuthSession()
+                                sessionRejected = true
+                            case .failure(let err):
+                                throw err
+                            }
+                        }
+                    } catch let failure as AuthFailure where failure.signedOut {
+                        sessionRejected = true
+                    } catch let err as StatusError {
+                        throw err
+                    } catch {
+                        throw StatusError.other(error.localizedDescription)
+                    }
+                }
+
                 let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !key.isEmpty else { throw StatusError.notConfigured }
-                var req = URLRequest(url: URL(string: "https://opencode.ai/console/api/go/status")!)
-                req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-                req.timeoutInterval = 20
-                let (data, resp) = try await URLSession.shared.data(for: req)
-                guard let http = resp as? HTTPURLResponse else {
-                    throw URLError(.badServerResponse)
+                guard !key.isEmpty else {
+                    throw sessionRejected ? StatusError.sessionExpired : StatusError.notConfigured
                 }
-                if http.statusCode == 401 { throw StatusError.invalidKey }
-                guard http.statusCode == 200 else {
-                    throw StatusError.server(http.statusCode)
+                switch await fetchStatus(token: key, orgId: nil) {
+                case .ok(let body):
+                    try self.apply(body)
+                case .unauthorized:
+                    throw StatusError.invalidKey
+                case .failure(let err):
+                    throw err
                 }
-                guard let body = String(data: data, encoding: .utf8) else {
-                    throw StatusError.invalidResponse
-                }
-                let parsed = StatusParser().parse(json: body)
-                guard let snapshot = parsed.snapshot else {
-                    throw StatusError.invalidResponse
-                }
-                self.windows = snapshot.windows
-                self.endsAt = snapshot.endsAtEpochMillis.map {
-                    Date(timeIntervalSince1970: Double($0) / 1000.0)
-                }
-                self.canceled = snapshot.cancelAtPeriodEnd
-                self.extraUsage = snapshot.extraUsage
-                self.lastUpdated = Date()
-                self.error = nil
             } catch let err as StatusError {
                 self.error = err
                 if self.windows.isEmpty { self.menuLabelForceError() }
@@ -112,6 +349,21 @@ final class StatusModel: ObservableObject {
                 if self.windows.isEmpty { self.menuLabelForceError() }
             }
         }
+    }
+
+    private func apply(_ body: String) throws {
+        let parsed = StatusParser().parse(json: body)
+        guard let snapshot = parsed.snapshot else {
+            throw StatusError.invalidResponse
+        }
+        self.windows = snapshot.windows
+        self.endsAt = snapshot.endsAtEpochMillis.map {
+            Date(timeIntervalSince1970: Double($0) / 1000.0)
+        }
+        self.canceled = snapshot.cancelAtPeriodEnd
+        self.extraUsage = snapshot.extraUsage
+        self.lastUpdated = Date()
+        self.error = nil
     }
 
     private func menuLabelForceError() {
@@ -297,6 +549,67 @@ struct SettingsView: View {
                 .accessibilityLabel(loc.t("action.back"))
                 Text(loc.t("settings.title")).font(.headline)
                 Spacer()
+            }
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(loc.t("settings.account")).font(.system(size: 12, weight: .semibold))
+
+                if model.signedIn {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(loc.t("settings.signedIn")).font(.caption)
+                        if let email = model.oauthEmail, !email.isEmpty {
+                            Text(email).font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    Button(loc.t("settings.signOut")) { model.signOut() }
+                        .controlSize(.small)
+                } else if let device = model.deviceLogin {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(loc.t("settings.deviceCode")).font(.caption)
+                        Text(device.userCode)
+                            .font(.system(size: 20, weight: .bold, design: .monospaced))
+                            .textSelection(.enabled)
+                        Text(device.verificationUrl)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 8) {
+                            Button(loc.t("settings.openPage")) {
+                                if let url = URL(string: device.verificationUrl) {
+                                    NSWorkspace.shared.open(url)
+                                }
+                            }
+                            Button(loc.t("settings.cancel")) { model.cancelSignIn() }
+                        }
+                        .controlSize(.small)
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.small)
+                            Text(loc.t("settings.signingIn"))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } else if model.signInPending {
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.small)
+                        Text(loc.t("settings.signingIn"))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    Button(loc.t("settings.signIn")) { model.startSignIn() }
+                        .controlSize(.small)
+                }
+
+                if let err = model.signInError {
+                    Text(loc.t("settings.signInError", err))
+                        .font(.caption2)
+                        .foregroundStyle(UsagePalette.critical)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             Divider()

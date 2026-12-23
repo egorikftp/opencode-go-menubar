@@ -24,6 +24,14 @@ class AppStrings(private val context: Context) {
 
     val save: String = context.getString(R.string.action_save)
     val saved: String = context.getString(R.string.action_saved)
+    val settingsAccount: String = context.getString(R.string.settings_account)
+    val settingsSignIn: String = context.getString(R.string.settings_sign_in)
+    val settingsSignOut: String = context.getString(R.string.settings_sign_out)
+    val settingsSignedIn: String = context.getString(R.string.settings_signed_in)
+    val settingsDeviceCode: String = context.getString(R.string.settings_device_code)
+    val settingsOpenPage: String = context.getString(R.string.settings_open_page)
+    val settingsCancel: String = context.getString(R.string.settings_cancel)
+    val settingsSigningIn: String = context.getString(R.string.settings_signing_in)
     val settingsApiKey: String = context.getString(R.string.settings_api_key)
     val settingsApiKeyPlaceholder: String = context.getString(R.string.settings_api_key_placeholder)
     val settingsApiKeyHint: String = context.getString(R.string.settings_api_key_hint)
@@ -62,9 +70,12 @@ class AppStrings(private val context: Context) {
 
     fun staleUpdated(time: String): String = context.getString(R.string.widget_stale_updated, time)
 
+    fun signInError(detail: String): String = context.getString(R.string.settings_sign_in_error, detail)
+
     fun error(kind: StoredErrorKind, detail: String?): String = when (kind) {
         StoredErrorKind.NOT_CONFIGURED -> context.getString(R.string.error_not_configured)
         StoredErrorKind.INVALID_KEY -> context.getString(R.string.error_invalid_key)
+        StoredErrorKind.SESSION_EXPIRED -> context.getString(R.string.error_session_expired)
         StoredErrorKind.INVALID_RESPONSE -> context.getString(R.string.error_invalid_response)
         StoredErrorKind.NETWORK -> context.getString(R.string.error_network, detail.orEmpty())
         StoredErrorKind.SERVER -> context.getString(

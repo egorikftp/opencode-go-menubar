@@ -61,13 +61,18 @@ import com.egoriku.opencodego.domain.UsageLevel
 import com.egoriku.opencodego.domain.UsageWindow as DomainUsageWindow
 import com.egoriku.opencodegostatus.data.AppLanguage
 import com.egoriku.opencodegostatus.data.AppStrings
+import com.egoriku.opencodegostatus.data.AuthRepository
+import com.egoriku.opencodegostatus.data.DeviceAuthorization
 import com.egoriku.opencodegostatus.data.Localization
 import com.egoriku.opencodegostatus.data.SettingsStore
 import com.egoriku.opencodegostatus.data.StatusRepository
 import com.egoriku.opencodegostatus.data.WidgetScheduler
 import com.egoriku.opencodegostatus.data.WidgetState
 import com.egoriku.opencodegostatus.widget.OpenCodeGoWidget
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -84,6 +89,12 @@ class MainActivity : ComponentActivity() {
             var widgetState by remember { mutableStateOf(store.loadWidgetState()) }
             var refreshing by remember { mutableStateOf(false) }
             var saved by remember { mutableStateOf(false) }
+            var oauthSignedIn by remember { mutableStateOf(store.hasOAuth) }
+            var oauthEmail by remember { mutableStateOf(store.oauthEmail) }
+            var deviceLogin by remember { mutableStateOf<DeviceAuthorization?>(null) }
+            var signInPending by remember { mutableStateOf(false) }
+            var signInError by remember { mutableStateOf<String?>(null) }
+            var signInJob by remember { mutableStateOf<Job?>(null) }
             val scope = rememberCoroutineScope()
 
             val strings = remember(language) {
@@ -98,12 +109,75 @@ class MainActivity : ComponentActivity() {
                     StatusRepository(appContext).refresh()
                     OpenCodeGoWidget().updateAll(appContext)
                     widgetState = store.loadWidgetState()
+                    oauthSignedIn = store.hasOAuth
+                    oauthEmail = store.oauthEmail
                     refreshing = false
                 }
             }
 
+            fun openUrl(url: String) {
+                try {
+                    appContext.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                } catch (_: Exception) {
+                    // No browser installed; the URL is still shown on screen.
+                }
+            }
+
+            fun startSignIn() {
+                if (signInPending) return
+                signInError = null
+                deviceLogin = null
+                signInPending = true
+                signInJob = scope.launch {
+                    val auth = AuthRepository(appContext)
+                    try {
+                        val device = auth.requestDeviceCode()
+                        deviceLogin = device
+                        openUrl(device.verificationUrl)
+                        var intervalMs = device.intervalSeconds * 1000L
+                        while (isActive) {
+                            if (System.currentTimeMillis() >= device.expiresAtMillis) {
+                                signInError = "expired_token"
+                                break
+                            }
+                            delay(intervalMs)
+                            val token = auth.pollToken(device.deviceCode)
+                            when (token.error) {
+                                null -> {
+                                    if (token.accessToken != null && auth.completeSignIn(token)) {
+                                        oauthSignedIn = true
+                                        oauthEmail = store.oauthEmail
+                                        deviceLogin = null
+                                        saved = false
+                                        refresh()
+                                        break
+                                    }
+                                    signInError = "invalid_response"
+                                    break
+                                }
+                                "authorization_pending" -> Unit
+                                "slow_down" -> intervalMs += 5000L
+                                else -> {
+                                    signInError = token.errorDescription ?: token.error
+                                    break
+                                }
+                            }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (isActive) signInError = e.message ?: e.javaClass.simpleName
+                    } finally {
+                        signInPending = false
+                        if (signInError != null) deviceLogin = null
+                    }
+                }
+            }
+
             LaunchedEffect(Unit) {
-                if (store.apiKey.isNotBlank()) refresh()
+                if (store.hasCredentials) refresh()
             }
 
             LaunchedEffect(saved) {
@@ -118,6 +192,11 @@ class MainActivity : ComponentActivity() {
                     strings = strings,
                     language = language,
                     apiKey = apiKey,
+                    oauthSignedIn = oauthSignedIn,
+                    oauthEmail = oauthEmail,
+                    deviceLogin = deviceLogin,
+                    signInPending = signInPending,
+                    signInError = signInError,
                     intervalMinutes = intervalMinutes,
                     state = widgetState,
                     refreshing = refreshing,
@@ -143,6 +222,26 @@ class MainActivity : ComponentActivity() {
                         refresh()
                     },
                     onRefresh = { refresh() },
+                    onSignIn = { startSignIn() },
+                    onOpenPage = { deviceLogin?.let { openUrl(it.verificationUrl) } },
+                    onCancelSignIn = {
+                        signInJob?.cancel()
+                        signInJob = null
+                        signInPending = false
+                        deviceLogin = null
+                        signInError = null
+                    },
+                    onSignOut = {
+                        signInJob?.cancel()
+                        signInJob = null
+                        signInPending = false
+                        deviceLogin = null
+                        signInError = null
+                        store.clearOAuth()
+                        oauthSignedIn = false
+                        oauthEmail = null
+                        refresh()
+                    },
                 )
             }
         }
@@ -244,6 +343,11 @@ private fun SettingsScreen(
     strings: AppStrings,
     language: AppLanguage,
     apiKey: String,
+    oauthSignedIn: Boolean,
+    oauthEmail: String?,
+    deviceLogin: DeviceAuthorization?,
+    signInPending: Boolean,
+    signInError: String?,
     intervalMinutes: Int,
     state: WidgetState,
     refreshing: Boolean,
@@ -253,6 +357,10 @@ private fun SettingsScreen(
     onIntervalChange: (Int) -> Unit,
     onSave: () -> Unit,
     onRefresh: () -> Unit,
+    onSignIn: () -> Unit,
+    onOpenPage: () -> Unit,
+    onCancelSignIn: () -> Unit,
+    onSignOut: () -> Unit,
 ) {
     val context = LocalContext.current
     Scaffold(
@@ -282,6 +390,101 @@ private fun SettingsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
+                    Text(
+                        text = strings.settingsAccount,
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    when {
+                        oauthSignedIn -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = strings.settingsSignedIn,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                if (!oauthEmail.isNullOrBlank()) {
+                                    Text(
+                                        text = oauthEmail,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            OutlinedButton(onClick = onSignOut) {
+                                Text(strings.settingsSignOut)
+                            }
+                        }
+                        deviceLogin != null -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = strings.settingsDeviceCode,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Text(
+                                    text = deviceLogin.userCode,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = deviceLogin.verificationUrl,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = onOpenPage) {
+                                        Text(strings.settingsOpenPage)
+                                    }
+                                    TextButton(onClick = onCancelSignIn) {
+                                        Text(strings.settingsCancel)
+                                    }
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                    Text(
+                                        text = strings.settingsSigningIn,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                        signInPending -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                                Text(
+                                    text = strings.settingsSigningIn,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        else -> {
+                            Button(onClick = onSignIn) {
+                                Text(strings.settingsSignIn)
+                            }
+                        }
+                    }
+                    signInError?.let { detail ->
+                        Text(
+                            text = strings.signInError(detail),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+
                     OutlinedTextField(
                         value = apiKey,
                         onValueChange = onApiKeyChange,

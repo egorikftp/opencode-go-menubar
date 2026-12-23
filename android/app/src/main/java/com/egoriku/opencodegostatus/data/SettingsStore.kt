@@ -7,6 +7,7 @@ import com.egoriku.opencodego.domain.StatusSnapshot
 enum class StoredErrorKind {
     NOT_CONFIGURED,
     INVALID_KEY,
+    SESSION_EXPIRED,
     INVALID_RESPONSE,
     NETWORK,
     SERVER,
@@ -33,6 +34,58 @@ class SettingsStore(context: Context) {
     var apiKey: String
         get() = prefs.getString(KEY_API_KEY, "").orEmpty()
         set(value) = prefs.edit().putString(KEY_API_KEY, value).apply()
+
+    var oauthAccessToken: String
+        get() = prefs.getString(KEY_OAUTH_ACCESS, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_OAUTH_ACCESS, value).apply()
+
+    var oauthRefreshToken: String
+        get() = prefs.getString(KEY_OAUTH_REFRESH, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_OAUTH_REFRESH, value).apply()
+
+    var oauthExpiresAtMillis: Long
+        get() = prefs.getLong(KEY_OAUTH_EXPIRES_AT, 0L)
+        set(value) = prefs.edit().putLong(KEY_OAUTH_EXPIRES_AT, value).apply()
+
+    var oauthOrgId: String?
+        get() = prefs.getString(KEY_OAUTH_ORG_ID, null)
+        set(value) = prefs.edit().putString(KEY_OAUTH_ORG_ID, value).apply()
+
+    var oauthEmail: String?
+        get() = prefs.getString(KEY_OAUTH_EMAIL, null)
+        set(value) = prefs.edit().putString(KEY_OAUTH_EMAIL, value).apply()
+
+    val hasOAuth: Boolean
+        get() = oauthAccessToken.isNotBlank() || oauthRefreshToken.isNotBlank()
+
+    val hasCredentials: Boolean
+        get() = hasOAuth || apiKey.isNotBlank()
+
+    fun saveOAuthTokens(
+        accessToken: String,
+        refreshToken: String,
+        expiresAtMillis: Long,
+        orgId: String?,
+        email: String?,
+    ) {
+        prefs.edit()
+            .putString(KEY_OAUTH_ACCESS, accessToken)
+            .putString(KEY_OAUTH_REFRESH, refreshToken)
+            .putLong(KEY_OAUTH_EXPIRES_AT, expiresAtMillis)
+            .putString(KEY_OAUTH_ORG_ID, orgId)
+            .putString(KEY_OAUTH_EMAIL, email)
+            .apply()
+    }
+
+    fun clearOAuth() {
+        prefs.edit()
+            .remove(KEY_OAUTH_ACCESS)
+            .remove(KEY_OAUTH_REFRESH)
+            .remove(KEY_OAUTH_EXPIRES_AT)
+            .remove(KEY_OAUTH_ORG_ID)
+            .remove(KEY_OAUTH_EMAIL)
+            .apply()
+    }
 
     var language: AppLanguage
         get() = AppLanguage.fromStorage(prefs.getString(KEY_LANGUAGE, null))
@@ -62,7 +115,12 @@ class SettingsStore(context: Context) {
 
     fun clearKey() {
         apiKey = ""
-        saveError(StoredErrorKind.NOT_CONFIGURED)
+        if (!hasOAuth) saveError(StoredErrorKind.NOT_CONFIGURED)
+    }
+
+    fun clearOAuthAndReportIfNeeded() {
+        clearOAuth()
+        if (apiKey.isBlank()) saveError(StoredErrorKind.NOT_CONFIGURED)
     }
 
     fun setRefreshing(refreshing: Boolean) {
@@ -88,6 +146,11 @@ class SettingsStore(context: Context) {
         val REFRESH_INTERVAL_OPTIONS = listOf(1440, 15, 30, 60, 180)
 
         private const val KEY_API_KEY = "api_key"
+        private const val KEY_OAUTH_ACCESS = "oauth_access_token"
+        private const val KEY_OAUTH_REFRESH = "oauth_refresh_token"
+        private const val KEY_OAUTH_EXPIRES_AT = "oauth_expires_at_millis"
+        private const val KEY_OAUTH_ORG_ID = "oauth_org_id"
+        private const val KEY_OAUTH_EMAIL = "oauth_email"
         private const val KEY_LANGUAGE = "language"
         private const val KEY_REFRESH_INTERVAL = "refresh_interval_minutes"
         private const val KEY_LAST_BODY = "last_body"
