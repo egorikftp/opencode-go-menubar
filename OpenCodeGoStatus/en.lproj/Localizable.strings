@@ -14,7 +14,7 @@
 "settings.language" = "Language";
 "settings.apiKey" = "API key";
 "settings.apiKey.placeholder" = "Paste key";
-"settings.apiKey.hint" = "If empty, the key is read from ~/.zcode/v2/provider_config.json";
+"settings.apiKey.hint" = "Stored on this Mac and sent only to opencode.ai.";
 "settings.refresh" = "Refresh frequency";
 "interval.5m" = "5 minutes";
 "interval.15m" = "15 minutes";
