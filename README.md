@@ -65,12 +65,9 @@ The debug APK is written to `android/app/build/outputs/apk/debug/`. Install with
 
 ## API key
 
-Both apps need an API key from OpenCode Go:
+Both apps need an API key from OpenCode Go. Open Settings → **API key** and paste it.
 
-1. Open Settings → **API key** and paste it, **or**
-2. On macOS, leave the field empty — the key is read from `~/.zcode/v2/provider_config.json` (provider `opencode-go-chat`).
-
-On Android the key is stored in app-private `SharedPreferences`.
+On macOS the key is stored in `UserDefaults`; on Android it is stored in app-private `SharedPreferences`.
 
 ## Privacy
 

@@ -76,8 +76,8 @@ final class StatusModel: ObservableObject {
     func refresh() {
         Task {
             do {
-                let typed = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-                let key = typed.isEmpty ? try Self.loadKey() : typed
+                let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !key.isEmpty else { throw StatusError.notConfigured }
                 var req = URLRequest(url: URL(string: "https://opencode.ai/console/api/go/status")!)
                 req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
                 req.timeoutInterval = 20
@@ -116,23 +116,6 @@ final class StatusModel: ObservableObject {
 
     private func menuLabelForceError() {
         objectWillChange.send()
-    }
-
-    static func loadKey() throws -> String {
-        let url = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".zcode/v2/provider_config.json")
-        if let data = try? Data(contentsOf: url),
-           let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let cfg = root["config"] as? [String: Any],
-           let rules = cfg["providerConfigRules"] as? [String: Any],
-           let list = rules["providerRules"] as? [[String: Any]] {
-            for r in list where r["providerId"] as? String == "opencode-go-chat" {
-                if let c = r["config"] as? [String: Any],
-                   let a = c["access"] as? [String: Any],
-                   let k = a["apiKey"] as? String, !k.isEmpty { return k }
-            }
-        }
-        throw StatusError.notConfigured
     }
 }
 
