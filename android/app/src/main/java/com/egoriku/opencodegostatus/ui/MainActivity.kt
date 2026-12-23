@@ -71,9 +71,11 @@ import com.egoriku.opencodegostatus.data.WidgetState
 import com.egoriku.opencodegostatus.widget.OpenCodeGoWidget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -106,12 +108,21 @@ class MainActivity : ComponentActivity() {
                 refreshing = true
                 widgetState = widgetState.copy(refreshing = true)
                 scope.launch {
-                    StatusRepository(appContext).refresh()
-                    OpenCodeGoWidget().updateAll(appContext)
-                    widgetState = store.loadWidgetState()
-                    oauthSignedIn = store.hasOAuth
-                    oauthEmail = store.oauthEmail
-                    refreshing = false
+                    try {
+                        StatusRepository(appContext).refresh()
+                    } finally {
+                        withContext(NonCancellable) {
+                            try {
+                                OpenCodeGoWidget().updateAll(appContext)
+                            } catch (_: Exception) {
+                                // The launcher may have no widgets left.
+                            }
+                        }
+                        widgetState = store.loadWidgetState()
+                        oauthSignedIn = store.hasOAuth
+                        oauthEmail = store.oauthEmail
+                        refreshing = false
+                    }
                 }
             }
 
