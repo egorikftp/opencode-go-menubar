@@ -106,7 +106,6 @@ class MainActivity : ComponentActivity() {
             fun refresh() {
                 if (refreshing) return
                 refreshing = true
-                widgetState = widgetState.copy(refreshing = true)
                 scope.launch {
                     try {
                         StatusRepository(appContext).refresh()

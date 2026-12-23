@@ -24,7 +24,6 @@ data class WidgetState(
     val updatedAtMillis: Long?,
     val errorKind: StoredErrorKind?,
     val errorDetail: String?,
-    val refreshing: Boolean,
 )
 
 class SettingsStore(context: Context) {
@@ -123,10 +122,6 @@ class SettingsStore(context: Context) {
         if (apiKey.isBlank()) saveError(StoredErrorKind.NOT_CONFIGURED)
     }
 
-    fun setRefreshing(refreshing: Boolean) {
-        prefs.edit().putBoolean(KEY_REFRESHING, refreshing).apply()
-    }
-
     fun loadWidgetState(): WidgetState {
         val body = prefs.getString(KEY_LAST_BODY, null)
         val snapshot = body?.let { StatusParser().parse(it).snapshot }
@@ -136,7 +131,6 @@ class SettingsStore(context: Context) {
             updatedAtMillis = updatedAt,
             errorKind = StoredErrorKind.fromName(prefs.getString(KEY_ERROR_KIND, null)),
             errorDetail = prefs.getString(KEY_ERROR_DETAIL, null),
-            refreshing = prefs.getBoolean(KEY_REFRESHING, false),
         )
     }
 
@@ -157,6 +151,5 @@ class SettingsStore(context: Context) {
         private const val KEY_LAST_UPDATED = "last_updated_millis"
         private const val KEY_ERROR_KIND = "error_kind"
         private const val KEY_ERROR_DETAIL = "error_detail"
-        private const val KEY_REFRESHING = "refreshing"
     }
 }
