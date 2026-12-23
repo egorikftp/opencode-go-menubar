@@ -4,8 +4,9 @@ import android.content.Context
 import androidx.glance.appwidget.updateAll
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.egoriku.opencodegostatus.data.SettingsStore
 import com.egoriku.opencodegostatus.data.StatusRepository
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 class RefreshWorker(
     appContext: Context,
@@ -13,13 +14,16 @@ class RefreshWorker(
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val context = applicationContext
-        val store = SettingsStore(context)
-        store.setRefreshing(true)
         try {
             StatusRepository(context).refresh()
         } finally {
-            store.setRefreshing(false)
-            OpenCodeGoWidget().updateAll(context)
+            withContext(NonCancellable) {
+                try {
+                    OpenCodeGoWidget().updateAll(context)
+                } catch (_: Exception) {
+                    // The launcher may have no widgets left; nothing to repaint.
+                }
+            }
         }
         return Result.success()
     }

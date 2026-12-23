@@ -7,6 +7,9 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.updateAll
 import com.egoriku.opencodegostatus.data.SettingsStore
 import com.egoriku.opencodegostatus.data.StatusRepository
+import com.egoriku.opencodegostatus.data.WidgetScheduler
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 class RefreshAction : ActionCallback {
     override suspend fun onAction(
@@ -17,12 +20,20 @@ class RefreshAction : ActionCallback {
         val appContext = context.applicationContext
         val store = SettingsStore(appContext)
         store.setRefreshing(true)
-        OpenCodeGoWidget().updateAll(appContext)
+        WidgetScheduler.scheduleRefreshingTimeout(appContext)
         try {
+            OpenCodeGoWidget().updateAll(appContext)
             StatusRepository(appContext).refresh()
         } finally {
-            store.setRefreshing(false)
-            OpenCodeGoWidget().updateAll(appContext)
+            withContext(NonCancellable) {
+                store.setRefreshing(false)
+                WidgetScheduler.cancelRefreshingTimeout(appContext)
+                try {
+                    OpenCodeGoWidget().updateAll(appContext)
+                } catch (_: Exception) {
+                    // The launcher may have removed the widget meanwhile.
+                }
+            }
         }
     }
 }
