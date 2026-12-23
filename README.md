@@ -42,4 +42,4 @@ https://opencode.ai/console/api/go/status
 
 ## License
 
-Not specified yet.
+[MIT](LICENSE) © 2026 Yahor
