@@ -23,5 +23,6 @@
 "meter.resets" = "Сброс %@";
 "error.notConfigured" = "Ключ не задан — укажите API-ключ в настройках";
 "error.invalidKey" = "Неверный API-ключ";
+"error.invalidResponse" = "Неожиданный ответ сервера";
 "error.server" = "Ошибка сервера (%ld)";
 "error.other" = "Ошибка: %@";

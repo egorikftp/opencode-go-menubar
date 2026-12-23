@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OpenCode Go</string>
+    <string name="widget_name">OpenCode Go Status</string>
+    <string name="widget_description">Лимиты OpenCode Go под рукой</string>
+
+    <string name="window_five_hour">5 часов</string>
+    <string name="window_week">Неделя</string>
+    <string name="window_month">Месяц</string>
+
+    <string name="widget_cancelled">Отменён</string>
+    <string name="widget_until">Период до %1$s</string>
+    <string name="widget_resets">Сброс %1$s</string>
+    <string name="widget_updated">Обновлено в %1$s</string>
+    <string name="widget_no_key">Ключ не задан — укажите API-ключ в настройках</string>
+    <string name="widget_loading">Загрузка…</string>
+
+    <string name="action_open_settings">Открыть настройки</string>
+    <string name="action_refresh">Обновить</string>
+    <string name="action_refresh_now">Обновить сейчас</string>
+    <string name="action_open_console">Открыть консоль</string>
+    <string name="action_settings">Настройки</string>
+    <string name="action_save">Сохранить</string>
+    <string name="action_saved">Сохранено</string>
+
+    <string name="status_title">Текущее использование</string>
+    <string name="status_no_data">Данных пока нет — обновите, чтобы загрузить статистику.</string>
+    <string name="status_extra_on">Extra Usage включён — фолбэк на кредиты</string>
+    <string name="status_extra_off">Extra Usage выключен — блокировка после лимитов</string>
+    <string name="status_refreshing">Обновление…</string>
+
+    <string name="settings_language">Язык</string>
+    <string name="language_system">Системный</string>
+    <string name="settings_refresh">Частота обновления</string>
+    <string name="interval_15m">15 минут</string>
+    <string name="interval_30m">30 минут</string>
+    <string name="interval_1h">1 час</string>
+    <string name="interval_3h">3 часа</string>
+    <string name="settings_api_key">API-ключ</string>
+    <string name="settings_api_key_placeholder">Вставьте ключ</string>
+    <string name="settings_api_key_hint">Отправляется только на opencode.ai как Bearer-токен. Хранится на устройстве.</string>
+
+    <string name="error_not_configured">Ключ не задан — укажите API-ключ в настройках</string>
+    <string name="error_invalid_key">Неверный API-ключ</string>
+    <string name="error_invalid_response">Неожиданный ответ сервера</string>
+    <string name="error_network">Ошибка сети: %1$s</string>
+    <string name="error_server">Ошибка сервера (%1$d)</string>
+    <string name="error_other">Ошибка: %1$s</string>
+</resources>

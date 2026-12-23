@@ -1,44 +1,12 @@
+import OpenCodeGoDomain
 import SwiftUI
 
-// MARK: - API model
-
-struct MeterJSON: Codable {
-    let resetsAt: String
-    let limitMicroCents: String
-    let usedMicroCents: String
-}
-
-struct AccessJSON: Codable {
-    let startsAt: String
-    let endsAt: String
-    let cancelAtPeriodEnd: Bool
-    let meters: [String: MeterJSON]
-}
-
-struct StatusJSON: Codable {
-    let product: String
-    let cancelAtPeriodEnd: Bool
-    let useBalance: Bool?
-    let access: AccessJSON
-}
-
-struct WindowInfo: Identifiable {
-    let id: String
-    let titleKey: String
-    let limit: Double
-    let used: Double
-    let resets: Date
-
-    var pct: Double { limit > 0 ? used / limit : 0 }
-
-    func money(_ v: Double) -> String {
-        String(format: v.truncatingRemainder(dividingBy: 1) == 0 ? "$%.0f" : "$%.2f", v)
-    }
-}
+// MARK: - Errors
 
 enum StatusError: Error {
     case notConfigured
     case invalidKey
+    case invalidResponse
     case server(Int)
     case other(String)
 }
@@ -63,7 +31,7 @@ final class StatusModel: ObservableObject {
         RefreshOption(key: "interval.1h", seconds: 3600),
     ]
 
-    @Published var windows: [WindowInfo] = []
+    @Published var windows: [UsageWindow] = []
     @Published var endsAt: Date?
     @Published var canceled = false
     @Published var extraUsage = false
@@ -83,7 +51,7 @@ final class StatusModel: ObservableObject {
 
     var menuLabel: String {
         if let m = windows.first(where: { $0.id == "month" }) {
-            return "OC \(Int((m.pct * 100).rounded()))%"
+            return "OC \(m.percent)%"
         }
         return "OC"
     }
@@ -121,26 +89,19 @@ final class StatusModel: ObservableObject {
                 guard http.statusCode == 200 else {
                     throw StatusError.server(http.statusCode)
                 }
-                let status = try JSONDecoder().decode(StatusJSON.self, from: data)
-                let mc = 100_000_000.0
-                let titles: [(id: String, key: String)] = [
-                    ("fiveHour", "window.fiveHour"),
-                    ("week", "window.week"),
-                    ("month", "window.month"),
-                ]
-                var ws: [WindowInfo] = []
-                for (k, titleKey) in titles {
-                    guard let m = status.access.meters[k] else { continue }
-                    ws.append(WindowInfo(
-                        id: k, titleKey: titleKey,
-                        limit: Double(m.limitMicroCents)! / mc,
-                        used: Double(m.usedMicroCents)! / mc,
-                        resets: Self.parse(m.resetsAt)))
+                guard let body = String(data: data, encoding: .utf8) else {
+                    throw StatusError.invalidResponse
                 }
-                self.windows = ws
-                self.endsAt = Self.parse(status.access.endsAt)
-                self.canceled = status.access.cancelAtPeriodEnd
-                self.extraUsage = status.useBalance ?? false
+                let parsed = StatusParser().parse(json: body)
+                guard let snapshot = parsed.snapshot else {
+                    throw StatusError.invalidResponse
+                }
+                self.windows = snapshot.windows
+                self.endsAt = snapshot.endsAtEpochMillis.map {
+                    Date(timeIntervalSince1970: Double($0) / 1000.0)
+                }
+                self.canceled = snapshot.cancelAtPeriodEnd
+                self.extraUsage = snapshot.extraUsage
                 self.lastUpdated = Date()
                 self.error = nil
             } catch let err as StatusError {
@@ -155,14 +116,6 @@ final class StatusModel: ObservableObject {
 
     private func menuLabelForceError() {
         objectWillChange.send()
-    }
-
-    static func parse(_ iso: String) -> Date {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return f.date(from: iso)
-            ?? ISO8601DateFormatter().date(from: iso)
-            ?? Date()
     }
 
     static func loadKey() throws -> String {
@@ -200,33 +153,48 @@ enum UsagePalette {
 }
 
 struct MeterRow: View {
-    let w: WindowInfo
+    let w: UsageWindow
     @EnvironmentObject private var loc: Localization
 
+    private var titleKey: String {
+        switch w.id {
+        case "fiveHour": return "window.fiveHour"
+        case "week": return "window.week"
+        case "month": return "window.month"
+        default: return w.id
+        }
+    }
+
     private var statusColor: Color {
-        if w.pct >= 0.9 { return UsagePalette.critical }
-        if w.pct >= 0.7 { return UsagePalette.warning }
-        return UsagePalette.normal
+        switch w.level {
+        case .CRITICAL: return UsagePalette.critical
+        case .WARNING: return UsagePalette.warning
+        case .NORMAL: return UsagePalette.normal
+        }
+    }
+
+    private var resetsAt: Date {
+        Date(timeIntervalSince1970: Double(w.resetsAtEpochMillis) / 1000.0)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(loc.t(w.titleKey))
+                Text(loc.t(titleKey))
                     .font(.system(size: 12, weight: .semibold))
                 Spacer(minLength: 8)
-                Text("\(w.money(w.used)) / \(w.money(w.limit))")
+                Text("\(w.usedFormatted) / \(w.limitFormatted)")
                     .font(.system(size: 11).monospacedDigit())
                     .foregroundStyle(.secondary)
-                Text("\(Int((w.pct * 100).rounded()))%")
+                Text("\(w.percent)%")
                     .font(.system(size: 11, weight: .semibold).monospacedDigit())
                     .foregroundStyle(statusColor)
                     .frame(minWidth: 32, alignment: .trailing)
             }
-            ProgressView(value: min(w.pct, 1))
+            ProgressView(value: w.progress)
                 .progressViewStyle(.linear)
                 .tint(statusColor)
-            Label(loc.t("meter.resets", loc.date(w.resets, dateStyle: .abbreviated, timeStyle: .shortened)), systemImage: "clock")
+            Label(loc.t("meter.resets", loc.date(resetsAt, dateStyle: .abbreviated, timeStyle: .shortened)), systemImage: "clock")
                 .font(.system(size: 10))
                 .foregroundStyle(.tertiary)
         }
@@ -278,7 +246,7 @@ struct PanelView: View {
             }
 
             VStack(alignment: .leading, spacing: 12) {
-                ForEach(model.windows) { w in
+                ForEach(model.windows, id: \.id) { w in
                     MeterRow(w: w)
                 }
             }

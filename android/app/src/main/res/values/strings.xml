@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OpenCode Go</string>
+    <string name="widget_name">OpenCode Go Status</string>
+    <string name="widget_description">OpenCode Go usage limits at a glance</string>
+
+    <string name="window_five_hour">5 hours</string>
+    <string name="window_week">Week</string>
+    <string name="window_month">Month</string>
+
+    <string name="widget_cancelled">Cancelled</string>
+    <string name="widget_until">Period until %1$s</string>
+    <string name="widget_resets">Resets %1$s</string>
+    <string name="widget_updated">Updated at %1$s</string>
+    <string name="widget_no_key">No API key — set it in Settings</string>
+    <string name="widget_loading">Loading…</string>
+
+    <string name="action_open_settings">Open settings</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_refresh_now">Refresh now</string>
+    <string name="action_open_console">Open console</string>
+    <string name="action_settings">Settings</string>
+    <string name="action_save">Save</string>
+    <string name="action_saved">Saved</string>
+
+    <string name="status_title">Current usage</string>
+    <string name="status_no_data">No data yet — refresh to load your usage.</string>
+    <string name="status_extra_on">Extra Usage is on — fallback to credits</string>
+    <string name="status_extra_off">Extra Usage is off — blocked after limits</string>
+    <string name="status_refreshing">Refreshing…</string>
+
+    <string name="settings_language">Language</string>
+    <string name="language_system">System</string>
+    <string name="settings_refresh">Refresh frequency</string>
+    <string name="interval_15m">15 minutes</string>
+    <string name="interval_30m">30 minutes</string>
+    <string name="interval_1h">1 hour</string>
+    <string name="interval_3h">3 hours</string>
+    <string name="settings_api_key">API key</string>
+    <string name="settings_api_key_placeholder">Paste key</string>
+    <string name="settings_api_key_hint">Sent only to opencode.ai as a Bearer token. Stored on this device.</string>
+
+    <string name="error_not_configured">No API key — set it in Settings</string>
+    <string name="error_invalid_key">Invalid API key</string>
+    <string name="error_invalid_response">Unexpected server response</string>
+    <string name="error_network">Network error: %1$s</string>
+    <string name="error_server">Server error (%1$d)</string>
+    <string name="error_other">Error: %1$s</string>
+</resources>

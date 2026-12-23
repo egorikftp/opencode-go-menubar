@@ -1,0 +1,466 @@
+package com.egoriku.opencodegostatus.ui
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.glance.appwidget.updateAll
+import com.egoriku.opencodego.domain.UsageLevel
+import com.egoriku.opencodego.domain.UsageWindow as DomainUsageWindow
+import com.egoriku.opencodegostatus.data.AppLanguage
+import com.egoriku.opencodegostatus.data.AppStrings
+import com.egoriku.opencodegostatus.data.Localization
+import com.egoriku.opencodegostatus.data.SettingsStore
+import com.egoriku.opencodegostatus.data.StatusRepository
+import com.egoriku.opencodegostatus.data.WidgetScheduler
+import com.egoriku.opencodegostatus.data.WidgetState
+import com.egoriku.opencodegostatus.widget.OpenCodeGoWidget
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val appContext = applicationContext
+
+        setContent {
+            val store = remember { SettingsStore(appContext) }
+            var language by remember { mutableStateOf(store.language) }
+            var apiKey by remember { mutableStateOf(store.apiKey) }
+            var intervalMinutes by remember { mutableStateOf(store.refreshIntervalMinutes) }
+            var widgetState by remember { mutableStateOf(store.loadWidgetState()) }
+            var refreshing by remember { mutableStateOf(false) }
+            var saved by remember { mutableStateOf(false) }
+            val scope = rememberCoroutineScope()
+
+            val strings = remember(language) {
+                AppStrings(Localization.localizedContext(appContext, language))
+            }
+
+            fun refresh() {
+                if (refreshing) return
+                refreshing = true
+                widgetState = widgetState.copy(refreshing = true)
+                scope.launch {
+                    StatusRepository(appContext).refresh()
+                    OpenCodeGoWidget().updateAll(appContext)
+                    widgetState = store.loadWidgetState()
+                    refreshing = false
+                }
+            }
+
+            LaunchedEffect(Unit) {
+                if (store.apiKey.isNotBlank()) refresh()
+            }
+
+            LaunchedEffect(saved) {
+                if (saved) {
+                    delay(2000)
+                    saved = false
+                }
+            }
+
+            OpenCodeGoTheme {
+                SettingsScreen(
+                    strings = strings,
+                    language = language,
+                    apiKey = apiKey,
+                    intervalMinutes = intervalMinutes,
+                    state = widgetState,
+                    refreshing = refreshing,
+                    saved = saved,
+                    onApiKeyChange = {
+                        apiKey = it
+                        saved = false
+                    },
+                    onLanguageChange = {
+                        language = it
+                        saved = false
+                    },
+                    onIntervalChange = {
+                        intervalMinutes = it
+                        saved = false
+                    },
+                    onSave = {
+                        store.apiKey = apiKey.trim()
+                        store.language = language
+                        store.refreshIntervalMinutes = intervalMinutes
+                        WidgetScheduler.schedule(appContext, intervalMinutes)
+                        saved = true
+                        refresh()
+                    },
+                    onRefresh = { refresh() },
+                )
+            }
+        }
+    }
+}
+
+private val LightColors = lightColorScheme(
+    primary = Color(0xFF2F6B4F),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFD7EBDD),
+    onPrimaryContainer = Color(0xFF0F2A1D),
+    background = Color(0xFFF7F8F4),
+    onBackground = Color(0xFF1B1D19),
+    surface = Color(0xFFF7F8F4),
+    onSurface = Color(0xFF1B1D19),
+    surfaceVariant = Color(0xFFE7EBE2),
+    onSurfaceVariant = Color(0xFF5D6359),
+    outline = Color(0xFF7F8678),
+)
+
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFF74C69A),
+    onPrimary = Color(0xFF0F1A13),
+    primaryContainer = Color(0xFF25402F),
+    onPrimaryContainer = Color(0xFFD7EBDD),
+    background = Color(0xFF111310),
+    onBackground = Color(0xFFF1F3EC),
+    surface = Color(0xFF171915),
+    onSurface = Color(0xFFF1F3EC),
+    surfaceVariant = Color(0xFF252921),
+    onSurfaceVariant = Color(0xFFA6AD9E),
+    outline = Color(0xFF7B8374),
+)
+
+@Composable
+private fun OpenCodeGoTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
+        content = content,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Suppress("DEPRECATION") // OutlinedTextField + PasswordVisualTransformation is still the stable API in Material3 1.5.
+@Composable
+private fun SettingsScreen(
+    strings: AppStrings,
+    language: AppLanguage,
+    apiKey: String,
+    intervalMinutes: Int,
+    state: WidgetState,
+    refreshing: Boolean,
+    saved: Boolean,
+    onApiKeyChange: (String) -> Unit,
+    onLanguageChange: (AppLanguage) -> Unit,
+    onIntervalChange: (Int) -> Unit,
+    onSave: () -> Unit,
+    onRefresh: () -> Unit,
+) {
+    val context = LocalContext.current
+    Scaffold(
+        topBar = { TopAppBar(title = { Text(strings.settings) }) },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            StatusCard(
+                strings = strings,
+                language = language,
+                state = state,
+                refreshing = refreshing,
+                onRefresh = onRefresh,
+            )
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    OutlinedTextField(
+                        value = apiKey,
+                        onValueChange = onApiKeyChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(strings.settingsApiKey) },
+                        placeholder = { Text(strings.settingsApiKeyPlaceholder) },
+                        supportingText = { Text(strings.settingsApiKeyHint) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    )
+
+                    ChoiceRow(
+                        title = strings.settingsLanguage,
+                        options = AppLanguage.entries,
+                        selected = language,
+                        label = { strings.languageLabel(it) },
+                        onSelect = onLanguageChange,
+                    )
+
+                    ChoiceRow(
+                        title = strings.settingsRefresh,
+                        options = SettingsStore.REFRESH_INTERVAL_OPTIONS,
+                        selected = intervalMinutes,
+                        label = { strings.intervalLabel(it) },
+                        onSelect = onIntervalChange,
+                    )
+                }
+            }
+
+            Button(
+                onClick = onSave,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !refreshing,
+            ) {
+                Text(if (saved) strings.saved else strings.save)
+            }
+
+            OutlinedButton(
+                onClick = {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse("https://opencode.ai/console")),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(strings.console)
+            }
+
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun StatusCard(
+    strings: AppStrings,
+    language: AppLanguage,
+    state: WidgetState,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = strings.statusTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                if (refreshing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    TextButton(onClick = onRefresh) {
+                        Text(strings.refreshNow)
+                    }
+                }
+            }
+
+            val snapshot = state.snapshot
+            if (snapshot == null) {
+                val errorKind = state.errorKind
+                if (errorKind != null) {
+                    Text(
+                        text = strings.error(errorKind, state.errorDetail),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                } else {
+                    Text(
+                        text = strings.statusNoData,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                snapshot.windows.forEach { window ->
+                    MeterRow(window = window, strings = strings, language = language)
+                }
+
+                if (state.errorKind != null) {
+                    Text(
+                        text = strings.error(state.errorKind, state.errorDetail),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+
+                val endsAt = snapshot.endsAtEpochMillis
+                if (snapshot.cancelAtPeriodEnd) {
+                    Text(
+                        text = strings.statusCancelled,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                } else if (endsAt != null) {
+                    Text(
+                        text = strings.until(Localization.formatDate(endsAt, language)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                Text(
+                    text = if (snapshot.extraUsage) strings.statusExtraOn else strings.statusExtraOff,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                state.updatedAtMillis?.let { updatedAt ->
+                    Text(
+                        text = strings.updated(Localization.formatDateTime(updatedAt, language)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MeterRow(window: DomainUsageWindow, strings: AppStrings, language: AppLanguage) {
+    val accent = usageColor(window.level)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = strings.windowTitle(window.id),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${window.usedFormatted} / ${window.limitFormatted}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "${window.percent}%",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(44.dp),
+            )
+        }
+        LinearProgressIndicator(
+            progress = { window.progress.toFloat() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp)),
+            color = accent,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+        )
+        Text(
+            text = strings.resets(
+                Localization.formatSkeleton(window.resetsAtEpochMillis, "MMMdjmm", language),
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun <T> ChoiceRow(
+    title: String,
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    onSelect: (T) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEach { option ->
+                FilterChip(
+                    selected = option == selected,
+                    onClick = { onSelect(option) },
+                    label = { Text(label(option)) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun usageColor(level: UsageLevel): Color {
+    val dark = isSystemInDarkTheme()
+    return when (level) {
+        UsageLevel.NORMAL -> if (dark) Color(0xFF74C69A) else Color(0xFF2F6B4F)
+        UsageLevel.WARNING -> if (dark) Color(0xFFD4A857) else Color(0xFF9A6B24)
+        UsageLevel.CRITICAL -> if (dark) Color(0xFFE07878) else Color(0xFFB04848)
+    }
+}
