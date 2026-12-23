@@ -14,6 +14,8 @@
     <string name="widget_updated">Updated at %1$s</string>
     <string name="widget_no_key">No API key — set it in Settings</string>
     <string name="widget_loading">Loading…</string>
+    <string name="widget_stale">Old data</string>
+    <string name="widget_stale_updated">Old data · %1$s</string>
 
     <string name="action_open_settings">Open settings</string>
     <string name="action_refresh">Refresh</string>
@@ -36,6 +38,7 @@
     <string name="interval_30m">30 minutes</string>
     <string name="interval_1h">1 hour</string>
     <string name="interval_3h">3 hours</string>
+    <string name="interval_1d">Once a day</string>
     <string name="settings_api_key">API key</string>
     <string name="settings_api_key_placeholder">Paste key</string>
     <string name="settings_api_key_hint">Sent only to opencode.ai as a Bearer token. Stored on this device.</string>

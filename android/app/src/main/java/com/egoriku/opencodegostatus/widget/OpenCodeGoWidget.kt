@@ -109,7 +109,7 @@ private fun WidgetContent(state: WidgetState, strings: AppStrings, language: App
     val colors = WidgetColors
     val size = LocalSize.current
     val isTall = size.height >= 250.dp
-    val showResets = size.height >= 160.dp
+    val showResets = size.height >= 200.dp
     val compact = !showResets
 
     Column(
@@ -129,20 +129,8 @@ private fun WidgetContent(state: WidgetState, strings: AppStrings, language: App
         if (snapshot == null) {
             EmptyState(state, strings)
         } else {
-            state.errorKind?.let { kind ->
-                Text(
-                    text = strings.error(kind, state.errorDetail),
-                    style = TextStyle(
-                        color = colors.warning,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    maxLines = 2,
-                    modifier = GlanceModifier.fillMaxWidth(),
-                )
-                Spacer(GlanceModifier.height(4.dp))
-            }
-
+            // A failed refresh keeps the last successful snapshot: metrics stay on
+            // screen and the footer marks them as old data instead of replacing them.
             if (isTall) {
                 // Spread the three meters evenly over the whole height instead of
                 // leaving a large empty gap between the meters and the footer.
@@ -379,13 +367,25 @@ private fun ColumnScope.Footer(state: WidgetState, strings: AppStrings, language
         modifier = GlanceModifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val updated = state.updatedAtMillis
-            ?.takeIf { state.snapshot != null }
-            ?.let { strings.updated(Localization.formatSkeleton(it, "jmm", language)) }
-            ?: ""
+        val hasSnapshot = state.snapshot != null
+        val stale = hasSnapshot && state.errorKind != null
+        val updatedAt = state.updatedAtMillis
+        val updated = when {
+            !hasSnapshot -> ""
+            stale -> updatedAt
+                ?.let { strings.staleUpdated(Localization.formatSkeleton(it, "jmm", language)) }
+                ?: strings.stale
+            else -> updatedAt
+                ?.let { strings.updated(Localization.formatSkeleton(it, "jmm", language)) }
+                ?: ""
+        }
         Text(
             text = updated,
-            style = TextStyle(color = colors.tertiaryText, fontSize = 9.sp),
+            style = TextStyle(
+                color = if (stale) colors.warning else colors.tertiaryText,
+                fontSize = 9.sp,
+                fontWeight = if (stale) FontWeight.Medium else FontWeight.Normal,
+            ),
             maxLines = 1,
             modifier = GlanceModifier.defaultWeight(),
         )
