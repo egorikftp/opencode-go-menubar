@@ -20,7 +20,6 @@ import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.actionStartActivity as startActivity
 import androidx.glance.action.clickable
-import androidx.glance.appwidget.CircularProgressIndicator
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
@@ -268,18 +267,11 @@ private fun ColumnScope.EmptyState(state: WidgetState, strings: AppStrings) {
             val canRetry = state.errorKind != null && state.errorKind != StoredErrorKind.NOT_CONFIGURED
             if (canRetry) {
                 Spacer(GlanceModifier.width(8.dp))
-                if (state.refreshing) {
-                    CircularProgressIndicator(
-                        modifier = GlanceModifier.size(20.dp),
-                        color = colors.normal,
-                    )
-                } else {
-                    WidgetIconButton(
-                        icon = R.drawable.ic_refresh,
-                        description = strings.refresh,
-                        action = actionRunCallback<RefreshAction>(),
-                    )
-                }
+                WidgetIconButton(
+                    icon = R.drawable.ic_refresh,
+                    description = strings.refresh,
+                    action = actionRunCallback<RefreshAction>(),
+                )
             }
         }
     }
@@ -389,20 +381,12 @@ private fun ColumnScope.Footer(state: WidgetState, strings: AppStrings, language
             maxLines = 1,
             modifier = GlanceModifier.defaultWeight(),
         )
-        if (state.refreshing) {
-            CircularProgressIndicator(
-                modifier = GlanceModifier.size(20.dp),
-                color = colors.normal,
-            )
-            Spacer(GlanceModifier.width(8.dp))
-        } else {
-            WidgetIconButton(
-                icon = R.drawable.ic_refresh,
-                description = strings.refresh,
-                action = actionRunCallback<RefreshAction>(),
-            )
-            Spacer(GlanceModifier.width(5.dp))
-        }
+        WidgetIconButton(
+            icon = R.drawable.ic_refresh,
+            description = strings.refresh,
+            action = actionRunCallback<RefreshAction>(),
+        )
+        Spacer(GlanceModifier.width(5.dp))
         WidgetIconButton(
             icon = R.drawable.ic_console,
             description = strings.console,

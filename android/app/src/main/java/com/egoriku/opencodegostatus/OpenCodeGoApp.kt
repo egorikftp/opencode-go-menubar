@@ -16,9 +16,9 @@ class OpenCodeGoApp : Application() {
     override fun onCreate() {
         super.onCreate()
         val store = SettingsStore(this)
-        // A killed process must not leave the widget spinner stuck: clear the
-        // persisted flag and repaint any widget still showing the old state.
-        store.setRefreshing(false)
+        WidgetScheduler.schedule(this, store.refreshIntervalMinutes)
+        // Repaint widgets on process start so a previously persisted spinner state
+        // from an older build is replaced with the static refresh button.
         appScope.launch {
             try {
                 OpenCodeGoWidget().updateAll(this@OpenCodeGoApp)
@@ -26,6 +26,5 @@ class OpenCodeGoApp : Application() {
                 // No widgets or Glance not ready yet; receiver update will handle it.
             }
         }
-        WidgetScheduler.schedule(this, store.refreshIntervalMinutes)
     }
 }
