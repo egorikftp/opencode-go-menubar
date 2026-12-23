@@ -18,10 +18,11 @@ class RefreshAction : ActionCallback {
         val store = SettingsStore(appContext)
         store.setRefreshing(true)
         OpenCodeGoWidget().updateAll(appContext)
-
-        StatusRepository(appContext).refresh()
-
-        store.setRefreshing(false)
-        OpenCodeGoWidget().updateAll(appContext)
+        try {
+            StatusRepository(appContext).refresh()
+        } finally {
+            store.setRefreshing(false)
+            OpenCodeGoWidget().updateAll(appContext)
+        }
     }
 }

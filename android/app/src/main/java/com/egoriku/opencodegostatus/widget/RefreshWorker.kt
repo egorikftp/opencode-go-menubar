@@ -15,9 +15,12 @@ class RefreshWorker(
         val context = applicationContext
         val store = SettingsStore(context)
         store.setRefreshing(true)
-        StatusRepository(context).refresh()
-        store.setRefreshing(false)
-        OpenCodeGoWidget().updateAll(context)
+        try {
+            StatusRepository(context).refresh()
+        } finally {
+            store.setRefreshing(false)
+            OpenCodeGoWidget().updateAll(context)
+        }
         return Result.success()
     }
 
