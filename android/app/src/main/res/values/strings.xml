@@ -12,7 +12,7 @@
     <string name="widget_until">Period until %1$s</string>
     <string name="widget_resets">Resets %1$s</string>
     <string name="widget_updated">Updated at %1$s</string>
-    <string name="widget_no_key">No API key — set it in Settings</string>
+    <string name="widget_no_key">Not signed in — open Settings</string>
     <string name="widget_loading">Loading…</string>
     <string name="widget_stale">Old data</string>
     <string name="widget_stale_updated">Old data · %1$s</string>
@@ -39,12 +39,22 @@
     <string name="interval_1h">1 hour</string>
     <string name="interval_3h">3 hours</string>
     <string name="interval_1d">Once a day</string>
-    <string name="settings_api_key">API key</string>
+    <string name="settings_account">OpenCode account</string>
+    <string name="settings_sign_in">Sign in with OpenCode</string>
+    <string name="settings_sign_out">Sign out</string>
+    <string name="settings_signed_in">Signed in with OpenCode</string>
+    <string name="settings_device_code">Enter this code on the OpenCode page:</string>
+    <string name="settings_open_page">Open page</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_signing_in">Waiting for confirmation…</string>
+    <string name="settings_sign_in_error">Sign-in failed: %1$s</string>
+    <string name="settings_api_key">API key (fallback)</string>
     <string name="settings_api_key_placeholder">Paste key</string>
-    <string name="settings_api_key_hint">Sent only to opencode.ai as a Bearer token. Stored on this device.</string>
+    <string name="settings_api_key_hint">Used when OAuth is not connected. Sent only to opencode.ai as a Bearer token. Stored on this device.</string>
 
-    <string name="error_not_configured">No API key — set it in Settings</string>
+    <string name="error_not_configured">Not signed in — sign in or add an API key</string>
     <string name="error_invalid_key">Invalid API key</string>
+    <string name="error_session_expired">Session expired — sign in again</string>
     <string name="error_invalid_response">Unexpected server response</string>
     <string name="error_network">Network error: %1$s</string>
     <string name="error_server">Server error (%1$d)</string>

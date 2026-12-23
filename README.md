@@ -19,7 +19,7 @@ Apps that show your **OpenCode Go** usage limits at a glance: a macOS menu bar a
 ### Android
 
 - Jetpack Glance home-screen widget (2×4 and larger, resizable): all three usage windows, reset times on taller layouts, refresh / console / settings actions
-- Settings screen (Jetpack Compose Material 3): API key, language (system / English / Russian), refresh frequency (once a day by default, plus 15 min, 30 min, 1 hour, 3 hours), live usage card
+- Settings screen (Jetpack Compose Material 3): OpenCode sign-in (OAuth device flow) with API key fallback, language (system / English / Russian), refresh frequency (once a day by default, plus 15 min, 30 min, 1 hour, 3 hours), live usage card
 - Offline cache of the last successful response: if a refresh fails, the widget keeps showing the last known values marked as old data; widget refresh via WorkManager
 - Package `com.egoriku.opencodegostatus`, Android 8.0+ (API 26)
 
@@ -27,10 +27,10 @@ Apps that show your **OpenCode Go** usage limits at a glance: a macOS menu bar a
 
 - `OpenCodeGoStatus/` — macOS SwiftUI app
 - `OpenCodeGoStatus.xcodeproj` — Xcode project; a build phase runs Gradle to embed the shared module
-- `shared/` — Kotlin Multiplatform module with pure domain logic (models, thresholds, micro-cent money formatting, status JSON parsing) shared by macOS (via Kotlin Swift export, module `OpenCodeGoDomain`) and Android
+- `shared/` — Kotlin Multiplatform module with pure domain logic (models, thresholds, micro-cent money formatting, status JSON parsing, OAuth device-flow response parsing) shared by macOS (via Kotlin Swift export, module `OpenCodeGoDomain`) and Android
 - `android/` — Gradle root with `:app` (Compose settings + Glance widget) and `:shared` (mapped to `../shared`)
 
-Network calls stay native on each platform (`URLSession` on macOS, `HttpURLConnection` on Android); both feed the raw JSON into the shared `StatusParser`.
+Network calls stay native on each platform (`URLSession` on macOS, `HttpURLConnection` on Android); both feed raw JSON into the shared `StatusParser` and `AuthParser`.
 
 ## Requirements
 
@@ -63,19 +63,24 @@ The debug APK is written to `android/app/build/outputs/apk/debug/`. Install with
 ./android/gradlew -p android :shared:jvmTest
 ```
 
-## API key
+## Authentication
 
-Both apps need an API key from OpenCode Go. Open Settings → **API key** and paste it.
+Both apps sign in with your OpenCode account by default, using the OAuth 2.0 device authorization flow (RFC 8628):
 
-On macOS the key is stored in `UserDefaults`; on Android it is stored in app-private `SharedPreferences`.
+1. Open Settings → **Sign in with OpenCode**.
+2. The browser opens the OpenCode device page; confirm the code shown in Settings.
+3. The app stores the access and refresh tokens, refreshes the access token before expiry, and retries a rejected request once after refreshing.
+
+Alternatively, paste an OpenCode Go **API key (fallback)** in Settings. OAuth is used first when connected; the API key is used when OAuth is not connected or the OAuth session is rejected. Network and server errors do not silently switch accounts.
+
+On macOS tokens and the key are stored in `UserDefaults`; on Android they are stored in app-private `SharedPreferences`.
 
 ## Privacy
 
-No keys are bundled with the app. The key is only sent as `Authorization: Bearer <key>` to:
+No credentials are bundled with the app. Credentials are only sent to OpenCode:
 
-```
-https://opencode.ai/console/api/go/status
-```
+- OAuth device flow: `https://opencode.ai/console/auth/device/code`, `/auth/device/token`, and `/api/user`
+- Usage: `GET https://opencode.ai/console/api/go/status` with `Authorization: Bearer <token>` (and `x-org-id` for OAuth sessions)
 
 ## License
 

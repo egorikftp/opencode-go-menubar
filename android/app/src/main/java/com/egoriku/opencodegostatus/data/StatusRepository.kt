@@ -10,16 +10,83 @@ import kotlinx.coroutines.withContext
 
 /** Native HTTP client; parsing and domain rules come from the shared KMP module. */
 class StatusRepository(context: Context) {
-    private val store = SettingsStore(context.applicationContext)
+    private val appContext = context.applicationContext
+    private val store = SettingsStore(appContext)
+    private val auth = AuthRepository(appContext)
 
-    /** Fetches the status endpoint and persists either the raw body or a normalized error. */
+    /**
+     * Fetches the status endpoint and persists either the raw body or a normalized error.
+     * OAuth is the primary credential; the manual API key is used as a fallback.
+     */
     suspend fun refresh(): Boolean = withContext(Dispatchers.IO) {
+        var sessionRejected = false
+
+        if (auth.isSignedIn()) {
+            try {
+                val accessToken = auth.freshAccessToken()
+                if (accessToken != null) {
+                    var result = fetchStatus(accessToken, store.oauthOrgId)
+                    if (result is FetchResult.Unauthorized) {
+                        val refreshed = auth.freshAccessToken(force = true)
+                        if (refreshed != null) {
+                            result = fetchStatus(refreshed, store.oauthOrgId)
+                        }
+                    }
+                    when (result) {
+                        is FetchResult.Ok -> {
+                            store.saveSnapshot(result.body, System.currentTimeMillis())
+                            return@withContext true
+                        }
+                        is FetchResult.Unauthorized -> {
+                            auth.signOut()
+                            sessionRejected = true
+                        }
+                        is FetchResult.Failed -> {
+                            store.saveError(result.kind, result.detail)
+                            return@withContext false
+                        }
+                    }
+                }
+            } catch (e: SignedOutException) {
+                sessionRejected = true
+            } catch (e: AuthException) {
+                store.saveError(StoredErrorKind.OTHER, e.message)
+                return@withContext false
+            } catch (e: IOException) {
+                store.saveError(StoredErrorKind.NETWORK, e.message ?: e.javaClass.simpleName)
+                return@withContext false
+            }
+        }
+
         val key = store.apiKey.trim()
         if (key.isEmpty()) {
-            store.saveError(StoredErrorKind.NOT_CONFIGURED)
+            store.saveError(if (sessionRejected) StoredErrorKind.SESSION_EXPIRED else StoredErrorKind.NOT_CONFIGURED)
             return@withContext false
         }
 
+        when (val result = fetchStatus(key, null)) {
+            is FetchResult.Ok -> {
+                store.saveSnapshot(result.body, System.currentTimeMillis())
+                true
+            }
+            is FetchResult.Unauthorized -> {
+                store.saveError(StoredErrorKind.INVALID_KEY)
+                false
+            }
+            is FetchResult.Failed -> {
+                store.saveError(result.kind, result.detail)
+                false
+            }
+        }
+    }
+
+    private sealed class FetchResult {
+        data class Ok(val body: String) : FetchResult()
+        data object Unauthorized : FetchResult()
+        data class Failed(val kind: StoredErrorKind, val detail: String?) : FetchResult()
+    }
+
+    private fun fetchStatus(token: String, orgId: String?): FetchResult {
         var connection: HttpURLConnection? = null
         try {
             connection = (URL(STATUS_URL).openConnection() as HttpURLConnection).apply {
@@ -27,32 +94,26 @@ class StatusRepository(context: Context) {
                 connectTimeout = TIMEOUT_MS
                 readTimeout = TIMEOUT_MS
                 instanceFollowRedirects = false
-                setRequestProperty("Authorization", "Bearer $key")
+                setRequestProperty("Authorization", "Bearer $token")
                 setRequestProperty("Accept", "application/json")
-                setRequestProperty("User-Agent", "OpenCodeGoStatus-Android/0.1")
+                setRequestProperty("User-Agent", AuthRepository.USER_AGENT)
+                if (!orgId.isNullOrBlank()) setRequestProperty("x-org-id", orgId)
             }
 
             val code = connection.responseCode
-            if (code == HttpURLConnection.HTTP_UNAUTHORIZED) {
-                store.saveError(StoredErrorKind.INVALID_KEY)
-                return@withContext false
-            }
+            if (code == HttpURLConnection.HTTP_UNAUTHORIZED) return FetchResult.Unauthorized
             if (code != HttpURLConnection.HTTP_OK) {
-                store.saveError(StoredErrorKind.SERVER, code.toString())
-                return@withContext false
+                return FetchResult.Failed(StoredErrorKind.SERVER, code.toString())
             }
 
             val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             val parsed = StatusParser().parse(body)
             if (parsed.snapshot == null) {
-                store.saveError(StoredErrorKind.INVALID_RESPONSE, parsed.errorMessage)
-                return@withContext false
+                return FetchResult.Failed(StoredErrorKind.INVALID_RESPONSE, parsed.errorMessage)
             }
-            store.saveSnapshot(body, System.currentTimeMillis())
-            true
+            return FetchResult.Ok(body)
         } catch (e: IOException) {
-            store.saveError(StoredErrorKind.NETWORK, e.message ?: e.javaClass.simpleName)
-            false
+            return FetchResult.Failed(StoredErrorKind.NETWORK, e.message ?: e.javaClass.simpleName)
         } finally {
             connection?.disconnect()
         }
