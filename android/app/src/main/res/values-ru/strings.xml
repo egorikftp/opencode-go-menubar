@@ -14,6 +14,8 @@
     <string name="widget_updated">Обновлено в %1$s</string>
     <string name="widget_no_key">Ключ не задан — укажите API-ключ в настройках</string>
     <string name="widget_loading">Загрузка…</string>
+    <string name="widget_stale">Прошлые данные</string>
+    <string name="widget_stale_updated">Прошлые данные · %1$s</string>
 
     <string name="action_open_settings">Открыть настройки</string>
     <string name="action_refresh">Обновить</string>
@@ -36,6 +38,7 @@
     <string name="interval_30m">30 минут</string>
     <string name="interval_1h">1 час</string>
     <string name="interval_3h">3 часа</string>
+    <string name="interval_1d">Раз в сутки</string>
     <string name="settings_api_key">API-ключ</string>
     <string name="settings_api_key_placeholder">Вставьте ключ</string>
     <string name="settings_api_key_hint">Отправляется только на opencode.ai как Bearer-токен. Хранится на устройстве.</string>

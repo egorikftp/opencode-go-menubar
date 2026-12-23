@@ -19,6 +19,7 @@ class AppStrings(private val context: Context) {
     val statusExtraOn: String = context.getString(R.string.status_extra_on)
     val statusExtraOff: String = context.getString(R.string.status_extra_off)
     val statusRefreshing: String = context.getString(R.string.status_refreshing)
+    val stale: String = context.getString(R.string.widget_stale)
     val refreshNow: String = context.getString(R.string.action_refresh_now)
 
     val save: String = context.getString(R.string.action_save)
@@ -49,6 +50,7 @@ class AppStrings(private val context: Context) {
         30 -> context.getString(R.string.interval_30m)
         60 -> context.getString(R.string.interval_1h)
         180 -> context.getString(R.string.interval_3h)
+        1440 -> context.getString(R.string.interval_1d)
         else -> "$minutes min"
     }
 
@@ -57,6 +59,8 @@ class AppStrings(private val context: Context) {
     fun resets(date: String): String = context.getString(R.string.widget_resets, date)
 
     fun updated(time: String): String = context.getString(R.string.widget_updated, time)
+
+    fun staleUpdated(time: String): String = context.getString(R.string.widget_stale_updated, time)
 
     fun error(kind: StoredErrorKind, detail: String?): String = when (kind) {
         StoredErrorKind.NOT_CONFIGURED -> context.getString(R.string.error_not_configured)

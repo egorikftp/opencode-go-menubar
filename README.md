@@ -19,8 +19,8 @@ Apps that show your **OpenCode Go** usage limits at a glance: a macOS menu bar a
 ### Android
 
 - Jetpack Glance home-screen widget (2×4 and larger, resizable): all three usage windows, reset times on taller layouts, refresh / console / settings actions
-- Settings screen (Jetpack Compose Material 3): API key, language (system / English / Russian), refresh frequency (15 min, 30 min, 1 hour, 3 hours), live usage card
-- Offline cache of the last successful response and widget refresh via WorkManager
+- Settings screen (Jetpack Compose Material 3): API key, language (system / English / Russian), refresh frequency (once a day by default, plus 15 min, 30 min, 1 hour, 3 hours), live usage card
+- Offline cache of the last successful response: if a refresh fails, the widget keeps showing the last known values marked as old data; widget refresh via WorkManager
 - Package `com.egoriku.opencodegostatus`, Android 8.0+ (API 26)
 
 ## Project structure

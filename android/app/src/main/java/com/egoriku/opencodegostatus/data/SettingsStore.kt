@@ -84,8 +84,8 @@ class SettingsStore(context: Context) {
 
     companion object {
         const val PREFS_NAME = "opencode_go_settings"
-        const val DEFAULT_REFRESH_INTERVAL = 30
-        val REFRESH_INTERVAL_OPTIONS = listOf(15, 30, 60, 180)
+        const val DEFAULT_REFRESH_INTERVAL = 1440
+        val REFRESH_INTERVAL_OPTIONS = listOf(1440, 15, 30, 60, 180)
 
         private const val KEY_API_KEY = "api_key"
         private const val KEY_LANGUAGE = "language"
