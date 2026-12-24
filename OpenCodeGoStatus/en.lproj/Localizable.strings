@@ -28,7 +28,7 @@
 "settings.menuBar" = "Menu bar";
 "menubar.format.all" = "All windows";
 "menubar.format.month" = "Month only";
-"menubar.hint" = "All windows: 4%/82%/71% · Month only: OC 71%";
+"menubar.hint" = "All windows: 4/82/71% · Month only: OC 71%";
 "interval.5m" = "5 minutes";
 "interval.15m" = "15 minutes";
 "interval.30m" = "30 minutes";

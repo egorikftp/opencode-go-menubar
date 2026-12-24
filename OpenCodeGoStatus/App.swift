@@ -84,7 +84,7 @@ final class StatusModel: ObservableObject {
         switch menuBarFormat {
         case .allWindows:
             guard !windows.isEmpty else { return "OC" }
-            return windows.map { "\($0.percent)%" }.joined(separator: "/")
+            return windows.map { "\($0.percent)" }.joined(separator: "/") + "%"
         case .monthOnly:
             if let m = windows.first(where: { $0.id == "month" }) {
                 return "OC \(m.percent)%"
@@ -711,7 +711,7 @@ struct OpenCodeGoApp: App {
             PanelView(model: model)
                 .environmentObject(loc)
         } label: {
-            Text(model.menuLabel)
+            Text(model.menuLabel).monospacedDigit()
         }
         .menuBarExtraStyle(.window)
     }

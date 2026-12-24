@@ -28,7 +28,7 @@
 "settings.menuBar" = "Строка меню";
 "menubar.format.all" = "Все окна";
 "menubar.format.month" = "Только месяц";
-"menubar.hint" = "Все окна: 4%/82%/71% · Только месяц: OC 71%";
+"menubar.hint" = "Все окна: 4/82/71% · Только месяц: OC 71%";
 "interval.5m" = "5 минут";
 "interval.15m" = "15 минут";
 "interval.30m" = "30 минут";
