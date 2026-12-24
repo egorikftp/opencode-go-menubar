@@ -2,6 +2,10 @@
 
 Apps that show your **OpenCode Go** usage limits at a glance: a macOS menu bar app and an Android home-screen widget.
 
+![OpenCode Go — macOS menu bar app, Android home-screen widget and Android settings](docs/screenshots/overview.png)
+
+<sub>Demo data shown. More screenshots: [macOS panel](docs/screenshots/macos-panel.png), [Android widget](docs/screenshots/android-widget.png), [Android settings](docs/screenshots/android-settings.png).</sub>
+
 ## Features
 
 - Usage windows: **5 hours**, **Week**, **Month** — spent / limit, percentage, reset time
