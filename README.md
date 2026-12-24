@@ -4,7 +4,7 @@ Apps that show your **OpenCode Go** usage limits at a glance: a macOS menu bar a
 
 ![OpenCode Go — macOS menu bar app, Android home-screen widget and Android settings](docs/screenshots/overview.png)
 
-<sub>Demo data shown. More screenshots: [macOS panel](docs/screenshots/macos-panel.png), [Android widget](docs/screenshots/android-widget.png), [Android settings](docs/screenshots/android-settings.png).</sub>
+<sub>More screenshots: [macOS panel](docs/screenshots/macos-panel.png), [Android widget](docs/screenshots/android-widget.png), [Android settings](docs/screenshots/android-settings.png).</sub>
 
 ## Features
 
