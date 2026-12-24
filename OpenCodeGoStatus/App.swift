@@ -12,12 +12,27 @@ enum StatusError: Error {
     case other(String)
 }
 
+enum MenuBarFormat: String, CaseIterable, Identifiable {
+    case allWindows
+    case monthOnly
+
+    var id: String { rawValue }
+
+    var titleKey: String {
+        switch self {
+        case .allWindows: return "menubar.format.all"
+        case .monthOnly: return "menubar.format.month"
+        }
+    }
+}
+
 // MARK: - ViewModel
 
 @MainActor
 final class StatusModel: ObservableObject {
     static let apiKeyKey = "apiKey"
     static let refreshIntervalKey = "refreshInterval"
+    static let menuBarFormatKey = "menuBarFormat"
     static let oauthAccessKey = "oauthAccessToken"
     static let oauthRefreshKey = "oauthRefreshToken"
     static let oauthExpiresAtKey = "oauthExpiresAt"
@@ -61,11 +76,21 @@ final class StatusModel: ObservableObject {
         }
     }
 
+    @Published var menuBarFormat: MenuBarFormat {
+        didSet { UserDefaults.standard.set(menuBarFormat.rawValue, forKey: Self.menuBarFormatKey) }
+    }
+
     var menuLabel: String {
-        if let m = windows.first(where: { $0.id == "month" }) {
-            return "OC \(m.percent)%"
+        switch menuBarFormat {
+        case .allWindows:
+            guard !windows.isEmpty else { return "OC" }
+            return windows.map { "\($0.percent)%" }.joined(separator: "/")
+        case .monthOnly:
+            if let m = windows.first(where: { $0.id == "month" }) {
+                return "OC \(m.percent)%"
+            }
+            return "OC"
         }
-        return "OC"
     }
 
     private var timer: Timer?
@@ -82,6 +107,8 @@ final class StatusModel: ObservableObject {
     init() {
         let stored = UserDefaults.standard.double(forKey: Self.refreshIntervalKey)
         refreshInterval = stored > 0 ? stored : 1800
+        menuBarFormat = UserDefaults.standard.string(forKey: Self.menuBarFormatKey)
+            .flatMap(MenuBarFormat.init(rawValue:)) ?? .allWindows
         apiKey = UserDefaults.standard.string(forKey: Self.apiKeyKey) ?? ""
         signedIn = !(UserDefaults.standard.string(forKey: Self.oauthAccessKey) ?? "").isEmpty
             || !(UserDefaults.standard.string(forKey: Self.oauthRefreshKey) ?? "").isEmpty
@@ -625,6 +652,25 @@ struct SettingsView: View {
                 .labelsHidden()
                 .pickerStyle(.menu)
                 .fixedSize()
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(loc.t("settings.menuBar")).font(.system(size: 12, weight: .semibold))
+                    Spacer()
+                    Picker(loc.t("settings.menuBar"), selection: $model.menuBarFormat) {
+                        ForEach(MenuBarFormat.allCases) { format in
+                            Text(loc.t(format.titleKey)).tag(format)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                }
+                Text(loc.t("menubar.hint"))
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             VStack(alignment: .leading, spacing: 6) {
