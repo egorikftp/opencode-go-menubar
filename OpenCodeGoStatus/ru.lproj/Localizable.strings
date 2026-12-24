@@ -26,9 +26,10 @@
 "settings.apiKey.hint" = "Используется, когда OAuth не подключён. Хранится на этом Mac и отправляется только на opencode.ai.";
 "settings.refresh" = "Частота обновления";
 "settings.menuBar" = "Строка меню";
-"menubar.format.all" = "Все окна";
+"menubar.format.rings" = "Кольца";
+"menubar.format.all" = "Цифры";
 "menubar.format.month" = "Только месяц";
-"menubar.hint" = "Все окна: 4/82/71% · Только месяц: OC 71%";
+"menubar.hint" = "Кольца: 5ч / Неделя / Месяц · Цифры: 4/82/71% · Только месяц: OC 71%";
 "interval.5m" = "5 минут";
 "interval.15m" = "15 минут";
 "interval.30m" = "30 минут";

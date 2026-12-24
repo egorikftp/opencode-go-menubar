@@ -16,7 +16,7 @@ Apps that show your **OpenCode Go** usage limits at a glance: a macOS menu bar a
 
 ### macOS
 
-- Menu bar label format: all three usage windows (e.g. `4/82/71%`) or monthly only (`OC 71%`)
+- Menu bar label format: progress rings with percentages for 5h / week / month (default), compact numbers (`4/82/71%`) or monthly only (`OC 71%`)
 - Auto-refresh every 5, 15, 30 or 60 minutes
 - No Dock icon (`LSUIElement`)
 

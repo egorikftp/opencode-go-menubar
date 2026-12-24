@@ -13,6 +13,7 @@ enum StatusError: Error {
 }
 
 enum MenuBarFormat: String, CaseIterable, Identifiable {
+    case rings
     case allWindows
     case monthOnly
 
@@ -20,6 +21,7 @@ enum MenuBarFormat: String, CaseIterable, Identifiable {
 
     var titleKey: String {
         switch self {
+        case .rings: return "menubar.format.rings"
         case .allWindows: return "menubar.format.all"
         case .monthOnly: return "menubar.format.month"
         }
@@ -82,7 +84,7 @@ final class StatusModel: ObservableObject {
 
     var menuLabel: String {
         switch menuBarFormat {
-        case .allWindows:
+        case .rings, .allWindows:
             guard !windows.isEmpty else { return "OC" }
             return windows.map { "\($0.percent)" }.joined(separator: "/") + "%"
         case .monthOnly:
@@ -108,7 +110,7 @@ final class StatusModel: ObservableObject {
         let stored = UserDefaults.standard.double(forKey: Self.refreshIntervalKey)
         refreshInterval = stored > 0 ? stored : 1800
         menuBarFormat = UserDefaults.standard.string(forKey: Self.menuBarFormatKey)
-            .flatMap(MenuBarFormat.init(rawValue:)) ?? .allWindows
+            .flatMap(MenuBarFormat.init(rawValue:)) ?? .rings
         apiKey = UserDefaults.standard.string(forKey: Self.apiKeyKey) ?? ""
         signedIn = !(UserDefaults.standard.string(forKey: Self.oauthAccessKey) ?? "").isEmpty
             || !(UserDefaults.standard.string(forKey: Self.oauthRefreshKey) ?? "").isEmpty
@@ -711,7 +713,7 @@ struct OpenCodeGoApp: App {
             PanelView(model: model)
                 .environmentObject(loc)
         } label: {
-            Text(model.menuLabel).monospacedDigit()
+            MenuBarLabelView(model: model)
         }
         .menuBarExtraStyle(.window)
     }
