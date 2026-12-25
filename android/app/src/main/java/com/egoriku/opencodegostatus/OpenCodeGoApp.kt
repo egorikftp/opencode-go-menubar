@@ -2,6 +2,7 @@ package com.egoriku.opencodegostatus
 
 import android.app.Application
 import androidx.glance.appwidget.updateAll
+import com.egoriku.opencodegostatus.data.RefreshFeedback
 import com.egoriku.opencodegostatus.data.SettingsStore
 import com.egoriku.opencodegostatus.data.WidgetScheduler
 import com.egoriku.opencodegostatus.widget.OpenCodeGoWidget
@@ -16,9 +17,9 @@ class OpenCodeGoApp : Application() {
     override fun onCreate() {
         super.onCreate()
         val store = SettingsStore(this)
+        // A killed process must not leave stale refresh feedback on the widget.
+        store.setRefreshFeedback(RefreshFeedback.NONE)
         WidgetScheduler.schedule(this, store.refreshIntervalMinutes)
-        // Repaint widgets on process start so a previously persisted spinner state
-        // from an older build is replaced with the static refresh button.
         appScope.launch {
             try {
                 OpenCodeGoWidget().updateAll(this@OpenCodeGoApp)

@@ -19,11 +19,23 @@ enum class StoredErrorKind {
     }
 }
 
+enum class RefreshFeedback {
+    NONE,
+    UPDATED,
+    FAILED;
+
+    companion object {
+        fun fromName(value: String?): RefreshFeedback =
+            entries.firstOrNull { it.name == value } ?: NONE
+    }
+}
+
 data class WidgetState(
     val snapshot: StatusSnapshot?,
     val updatedAtMillis: Long?,
     val errorKind: StoredErrorKind?,
     val errorDetail: String?,
+    val refreshFeedback: RefreshFeedback,
 )
 
 class SettingsStore(context: Context) {
@@ -122,6 +134,10 @@ class SettingsStore(context: Context) {
         if (apiKey.isBlank()) saveError(StoredErrorKind.NOT_CONFIGURED)
     }
 
+    fun setRefreshFeedback(feedback: RefreshFeedback) {
+        prefs.edit().putString(KEY_REFRESH_FEEDBACK, feedback.name).apply()
+    }
+
     fun loadWidgetState(): WidgetState {
         val body = prefs.getString(KEY_LAST_BODY, null)
         val snapshot = body?.let { StatusParser().parse(it).snapshot }
@@ -131,6 +147,7 @@ class SettingsStore(context: Context) {
             updatedAtMillis = updatedAt,
             errorKind = StoredErrorKind.fromName(prefs.getString(KEY_ERROR_KIND, null)),
             errorDetail = prefs.getString(KEY_ERROR_DETAIL, null),
+            refreshFeedback = RefreshFeedback.fromName(prefs.getString(KEY_REFRESH_FEEDBACK, null)),
         )
     }
 
@@ -151,5 +168,6 @@ class SettingsStore(context: Context) {
         private const val KEY_LAST_UPDATED = "last_updated_millis"
         private const val KEY_ERROR_KIND = "error_kind"
         private const val KEY_ERROR_DETAIL = "error_detail"
+        private const val KEY_REFRESH_FEEDBACK = "refresh_feedback"
     }
 }

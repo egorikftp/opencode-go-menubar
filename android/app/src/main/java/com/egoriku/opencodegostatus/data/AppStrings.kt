@@ -24,8 +24,8 @@ class AppStrings(private val context: Context) {
 
     val save: String = context.getString(R.string.action_save)
     val saved: String = context.getString(R.string.action_saved)
-    val toastUpdated: String = context.getString(R.string.toast_updated)
-    val toastUpdateFailed: String = context.getString(R.string.toast_update_failed)
+    val widgetRefreshed: String = context.getString(R.string.widget_refreshed)
+    val widgetUpdateFailed: String = context.getString(R.string.widget_update_failed)
     val settingsAccount: String = context.getString(R.string.settings_account)
     val settingsSignIn: String = context.getString(R.string.settings_sign_in)
     val settingsSignOut: String = context.getString(R.string.settings_sign_out)

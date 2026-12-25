@@ -52,6 +52,7 @@ import com.egoriku.opencodegostatus.R
 import com.egoriku.opencodegostatus.data.AppLanguage
 import com.egoriku.opencodegostatus.data.AppStrings
 import com.egoriku.opencodegostatus.data.Localization
+import com.egoriku.opencodegostatus.data.RefreshFeedback
 import com.egoriku.opencodegostatus.data.SettingsStore
 import com.egoriku.opencodegostatus.data.StoredErrorKind
 import com.egoriku.opencodegostatus.data.WidgetState
@@ -362,7 +363,10 @@ private fun ColumnScope.Footer(state: WidgetState, strings: AppStrings, language
         val hasSnapshot = state.snapshot != null
         val stale = hasSnapshot && state.errorKind != null
         val updatedAt = state.updatedAtMillis
+        val feedback = state.refreshFeedback
         val updated = when {
+            feedback == RefreshFeedback.UPDATED -> strings.widgetRefreshed
+            feedback == RefreshFeedback.FAILED -> strings.widgetUpdateFailed
             !hasSnapshot -> ""
             stale -> updatedAt
                 ?.let { strings.staleUpdated(Localization.formatSkeleton(it, "jmm", language)) }
@@ -374,9 +378,14 @@ private fun ColumnScope.Footer(state: WidgetState, strings: AppStrings, language
         Text(
             text = updated,
             style = TextStyle(
-                color = if (stale) colors.warning else colors.tertiaryText,
+                color = when {
+                    feedback == RefreshFeedback.UPDATED -> colors.normal
+                    feedback == RefreshFeedback.FAILED -> colors.critical
+                    stale -> colors.warning
+                    else -> colors.tertiaryText
+                },
                 fontSize = 9.sp,
-                fontWeight = if (stale) FontWeight.Medium else FontWeight.Normal,
+                fontWeight = if (stale || feedback != RefreshFeedback.NONE) FontWeight.Medium else FontWeight.Normal,
             ),
             maxLines = 1,
             modifier = GlanceModifier.defaultWeight(),
