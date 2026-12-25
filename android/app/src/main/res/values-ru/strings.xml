@@ -24,8 +24,8 @@
     <string name="action_settings">Настройки</string>
     <string name="action_save">Сохранить</string>
     <string name="action_saved">Сохранено</string>
-    <string name="toast_updated">Обновлено</string>
-    <string name="toast_update_failed">Не удалось обновить</string>
+    <string name="widget_refreshed">Обновлено</string>
+    <string name="widget_update_failed">Не удалось обновить</string>
 
     <string name="status_title">Текущее использование</string>
     <string name="status_no_data">Данных пока нет — обновите, чтобы загрузить статистику.</string>

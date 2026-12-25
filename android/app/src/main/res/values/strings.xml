@@ -24,8 +24,8 @@
     <string name="action_settings">Settings</string>
     <string name="action_save">Save</string>
     <string name="action_saved">Saved</string>
-    <string name="toast_updated">Updated</string>
-    <string name="toast_update_failed">Update failed</string>
+    <string name="widget_refreshed">Updated</string>
+    <string name="widget_update_failed">Update failed</string>
 
     <string name="status_title">Current usage</string>
     <string name="status_no_data">No data yet — refresh to load your usage.</string>
