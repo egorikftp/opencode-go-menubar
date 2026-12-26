@@ -5,6 +5,11 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+val releaseKeystorePath = providers.gradleProperty("releaseKeystorePath").orNull
+val releaseKeystorePassword = providers.gradleProperty("releaseKeystorePassword").orNull
+val releaseKeyAlias = providers.gradleProperty("releaseKeyAlias").orNull
+val releaseKeyPassword = providers.gradleProperty("releaseKeyPassword").orNull
+
 android {
     namespace = "com.egoriku.opencodegostatus"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -19,12 +24,29 @@ android {
         versionName = providers.gradleProperty("appVersionName").getOrElse("0.1.0")
     }
 
+    signingConfigs {
+        val path = releaseKeystorePath
+        if (path != null) {
+            create("release") {
+                storeFile = file(path)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            // Debug signing keeps CI/release builds installable without managing a keystore secret.
-            signingConfig = signingConfigs.getByName("debug")
+            // Use the release keystore when supplied via Gradle properties; otherwise keep
+            // debug signing so local/CI builds stay installable without a secret.
+            signingConfig = if (releaseKeystorePath != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
