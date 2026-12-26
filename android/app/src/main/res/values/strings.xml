@@ -57,6 +57,11 @@
     <string name="error_not_configured">Not signed in — sign in or add an API key</string>
     <string name="error_invalid_key">Invalid API key</string>
     <string name="error_session_expired">Session expired — sign in again</string>
+    <string name="error_no_go">No active OpenCode Go subscription on this account</string>
+    <string name="oauth_error_expired_token">Sign-in code expired — try again</string>
+    <string name="oauth_error_access_denied">Sign-in cancelled</string>
+    <string name="oauth_error_invalid_grant">Sign-in session expired — sign in again</string>
+    <string name="oauth_error_slow_down">Too many attempts — please retry</string>
     <string name="error_invalid_response">Unexpected server response</string>
     <string name="error_network">Network error: %1$s</string>
     <string name="error_server">Server error (%1$d)</string>

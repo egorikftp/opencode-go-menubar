@@ -38,6 +38,11 @@
 "error.notConfigured" = "Вход не выполнен — войдите или укажите API-ключ";
 "error.invalidKey" = "Неверный API-ключ";
 "error.sessionExpired" = "Сессия истекла — войдите снова";
+"error.noGo" = "На этом аккаунте нет активной подписки OpenCode Go";
+"oauth.error.expiredToken" = "Код подтверждения истёк — попробуйте снова";
+"oauth.error.accessDenied" = "Вход отменён";
+"oauth.error.invalidGrant" = "Сессия входа истекла — войдите снова";
+"oauth.error.slowDown" = "Слишком много попыток — повторите позже";
 "error.invalidResponse" = "Неожиданный ответ сервера";
 "error.server" = "Ошибка сервера (%ld)";
 "error.other" = "Ошибка: %@";

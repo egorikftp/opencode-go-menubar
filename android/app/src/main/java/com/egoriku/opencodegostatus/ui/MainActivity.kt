@@ -247,10 +247,13 @@ class MainActivity : ComponentActivity() {
                         signInPending = false
                         deviceLogin = null
                         signInError = null
-                        store.clearOAuth()
-                        oauthSignedIn = false
-                        oauthEmail = null
-                        refresh()
+                        scope.launch {
+                            AuthRepository(appContext).revoke()
+                            store.clearOAuth()
+                            oauthSignedIn = false
+                            oauthEmail = null
+                            refresh()
+                        }
                     },
                 )
             }

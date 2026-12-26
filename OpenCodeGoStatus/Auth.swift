@@ -28,6 +28,7 @@ enum OAuthClient {
     static let deviceCodeURL = URL(string: "https://opencode.ai/console/auth/device/code")!
     static let deviceTokenURL = URL(string: "https://opencode.ai/console/auth/device/token")!
     static let userURL = URL(string: "https://opencode.ai/console/api/user")!
+    static let revokeURL = URL(string: "https://opencode.ai/console/auth/oauth/revoke")!
     static let grantType = "urn:ietf:params:oauth:grant-type:device_code"
     private static let userAgent = "OpenCodeGoStatus-macOS/0.1"
 
@@ -74,6 +75,23 @@ enum OAuthClient {
             ]
         )
         return (code, AuthParser().parseToken(json: body))
+    }
+
+    /// Best-effort server-side revocation of the refresh token before local cleanup.
+    static func revoke(refreshToken: String) async {
+        guard !refreshToken.isEmpty else { return }
+        var req = URLRequest(url: revokeURL)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 5
+        req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        let encode: (String) -> String = {
+            $0.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? $0
+        }
+        req.httpBody = Data(
+            "token=\(encode(refreshToken))&token_type_hint=refresh_token&client_id=\(encode(clientId))".utf8
+        )
+        _ = try? await URLSession.shared.data(for: req)
     }
 
     static func fetchEmail(accessToken: String) async -> String? {

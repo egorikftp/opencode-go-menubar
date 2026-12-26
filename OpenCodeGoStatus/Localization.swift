@@ -60,11 +60,22 @@ final class Localization: ObservableObject {
         date.formatted(Date.FormatStyle(date: dateStyle, time: timeStyle).locale(locale))
     }
 
+    func oauthError(_ code: String) -> String {
+        switch code {
+        case "expired_token": return t("oauth.error.expiredToken")
+        case "access_denied": return t("oauth.error.accessDenied")
+        case "invalid_grant": return t("oauth.error.invalidGrant")
+        case "slow_down": return t("oauth.error.slowDown")
+        default: return code
+        }
+    }
+
     func message(for error: StatusError) -> String {
         switch error {
         case .notConfigured: return t("error.notConfigured")
         case .invalidKey: return t("error.invalidKey")
         case .sessionExpired: return t("error.sessionExpired")
+        case .noGoSubscription: return t("error.noGo")
         case .invalidResponse: return t("error.invalidResponse")
         case .server(let code): return t("error.server", code)
         case .other(let detail): return t("error.other", detail)

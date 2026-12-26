@@ -7,6 +7,7 @@ enum StatusError: Error {
     case notConfigured
     case invalidKey
     case sessionExpired
+    case noGoSubscription
     case invalidResponse
     case server(Int)
     case other(String)
@@ -244,7 +245,11 @@ final class StatusModel: ObservableObject {
         signInPending = false
         deviceLogin = nil
         signInError = nil
+        let refreshToken = storedRefreshToken
         clearOAuthSession()
+        if !refreshToken.isEmpty {
+            Task { await OAuthClient.revoke(refreshToken: refreshToken) }
+        }
         refresh()
     }
 
@@ -299,6 +304,7 @@ final class StatusModel: ObservableObject {
     private enum FetchOutcome {
         case ok(String)
         case unauthorized
+        case forbidden
         case failure(StatusError)
     }
 
@@ -317,6 +323,7 @@ final class StatusModel: ObservableObject {
                 return .failure(.invalidResponse)
             }
             if http.statusCode == 401 { return .unauthorized }
+            if http.statusCode == 403 { return .forbidden }
             guard http.statusCode == 200 else {
                 return .failure(.server(http.statusCode))
             }
@@ -333,16 +340,27 @@ final class StatusModel: ObservableObject {
         Task {
             do {
                 var sessionRejected = false
+                var oauthForbidden = false
                 if hasOAuth {
                     do {
                         if let token = try await freshAccessToken(force: false) {
                             var outcome = await fetchStatus(token: token, orgId: storedOrgId)
-                            if case .unauthorized = outcome {
-                                let refreshed = try await freshAccessToken(force: true)
-                                if let refreshed {
-                                    outcome = await fetchStatus(token: refreshed, orgId: storedOrgId)
+                            let needsRefreshRetry: Bool
+                            switch outcome {
+                            case .unauthorized, .forbidden: needsRefreshRetry = true
+                            default: needsRefreshRetry = false
+                            }
+                            if needsRefreshRetry {
+                                do {
+                                    if let refreshed = try await freshAccessToken(force: true) {
+                                        outcome = await fetchStatus(token: refreshed, orgId: storedOrgId)
+                                    }
+                                } catch let failure as AuthFailure where failure.signedOut {
+                                    sessionRejected = true
+                                    outcome = .unauthorized
                                 }
                             }
+                            guard !sessionRejected else { throw StatusError.sessionExpired }
                             switch outcome {
                             case .ok(let body):
                                 try self.apply(body)
@@ -350,6 +368,8 @@ final class StatusModel: ObservableObject {
                             case .unauthorized:
                                 clearOAuthSession()
                                 sessionRejected = true
+                            case .forbidden:
+                                oauthForbidden = true
                             case .failure(let err):
                                 throw err
                             }
@@ -365,13 +385,17 @@ final class StatusModel: ObservableObject {
 
                 let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !key.isEmpty else {
-                    throw sessionRejected ? StatusError.sessionExpired : StatusError.notConfigured
+                    if sessionRejected { throw StatusError.sessionExpired }
+                    if oauthForbidden { throw StatusError.noGoSubscription }
+                    throw StatusError.notConfigured
                 }
                 switch await fetchStatus(token: key, orgId: nil) {
                 case .ok(let body):
                     try self.apply(body)
                 case .unauthorized:
                     throw StatusError.invalidKey
+                case .forbidden:
+                    throw StatusError.noGoSubscription
                 case .failure(let err):
                     throw err
                 }
@@ -639,7 +663,7 @@ struct SettingsView: View {
                 }
 
                 if let err = model.signInError {
-                    Text(loc.t("settings.signInError", err))
+                    Text(loc.t("settings.signInError", loc.oauthError(err)))
                         .font(.caption2)
                         .foregroundStyle(UsagePalette.critical)
                         .fixedSize(horizontal: false, vertical: true)
