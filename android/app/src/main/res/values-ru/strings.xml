@@ -40,6 +40,9 @@
     <string name="settings_language">Язык</string>
     <string name="language_system">Системный</string>
     <string name="settings_refresh">Частота обновления</string>
+    <string name="settings_widget_format">Формат виджета</string>
+    <string name="widget_format_full">Все окна</string>
+    <string name="widget_format_month">Только месяц</string>
     <string name="interval_15m">15 минут</string>
     <string name="interval_30m">30 минут</string>
     <string name="interval_1h">1 час</string>

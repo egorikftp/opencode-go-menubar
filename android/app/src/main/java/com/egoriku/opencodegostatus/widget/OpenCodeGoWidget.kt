@@ -55,6 +55,7 @@ import com.egoriku.opencodegostatus.data.Localization
 import com.egoriku.opencodegostatus.data.RefreshFeedback
 import com.egoriku.opencodegostatus.data.SettingsStore
 import com.egoriku.opencodegostatus.data.StoredErrorKind
+import com.egoriku.opencodegostatus.data.WidgetFormat
 import com.egoriku.opencodegostatus.data.WidgetState
 import com.egoriku.opencodegostatus.ui.MainActivity
 
@@ -70,8 +71,9 @@ class OpenCodeGoWidget : GlanceAppWidget() {
         val language = store.language
         val strings = AppStrings(Localization.localizedContext(appContext, language))
         val state = store.loadWidgetState()
+        val format = store.widgetFormat
         provideContent {
-            WidgetContent(state = state, strings = strings, language = language)
+            WidgetContent(state = state, strings = strings, language = language, format = format)
         }
     }
 
@@ -105,7 +107,12 @@ private object WidgetColors {
 }
 
 @Composable
-private fun WidgetContent(state: WidgetState, strings: AppStrings, language: AppLanguage) {
+private fun WidgetContent(
+    state: WidgetState,
+    strings: AppStrings,
+    language: AppLanguage,
+    format: WidgetFormat,
+) {
     val colors = WidgetColors
     val size = LocalSize.current
     val isTall = size.height >= 250.dp
@@ -131,7 +138,23 @@ private fun WidgetContent(state: WidgetState, strings: AppStrings, language: App
         } else {
             // A failed refresh keeps the last successful snapshot: metrics stay on
             // screen and the footer marks them as old data instead of replacing them.
-            if (isTall) {
+            if (format == WidgetFormat.MONTH) {
+                Column(
+                    modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val month = snapshot.monthWindow ?: snapshot.windows.last()
+                    MeterBlock(
+                        window = month,
+                        strings = strings,
+                        language = language,
+                        colors = colors,
+                        showResets = showResets || isTall,
+                        showMoney = showResets || isTall,
+                        large = true,
+                    )
+                }
+            } else if (isTall) {
                 // Spread the three meters evenly over the whole height instead of
                 // leaving a large empty gap between the meters and the footer.
                 Column(
@@ -148,6 +171,7 @@ private fun WidgetContent(state: WidgetState, strings: AppStrings, language: App
                                 language = language,
                                 colors = colors,
                                 showResets = true,
+                                showMoney = true,
                                 large = true,
                             )
                         }
@@ -168,6 +192,7 @@ private fun WidgetContent(state: WidgetState, strings: AppStrings, language: App
                             language = language,
                             colors = colors,
                             showResets = showResets,
+                            showMoney = showResets,
                             large = false,
                         )
                     }
@@ -285,6 +310,7 @@ private fun MeterBlock(
     language: AppLanguage,
     colors: WidgetColors,
     showResets: Boolean,
+    showMoney: Boolean,
     large: Boolean,
 ) {
     val accent = when (window.level) {
@@ -314,12 +340,14 @@ private fun MeterBlock(
                 maxLines = 1,
                 modifier = GlanceModifier.defaultWeight(),
             )
-            Text(
-                text = "${window.usedFormatted} / ${window.limitFormatted}",
-                style = TextStyle(color = colors.secondaryText, fontSize = usedSize),
-                maxLines = 1,
-                modifier = GlanceModifier.padding(end = 6.dp),
-            )
+            if (showMoney) {
+                Text(
+                    text = "${window.usedFormatted} / ${window.limitFormatted}",
+                    style = TextStyle(color = colors.secondaryText, fontSize = usedSize),
+                    maxLines = 1,
+                    modifier = GlanceModifier.padding(end = 6.dp),
+                )
+            }
             Text(
                 text = "${window.percent}%",
                 style = TextStyle(

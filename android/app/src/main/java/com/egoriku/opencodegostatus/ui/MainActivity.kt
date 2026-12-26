@@ -73,6 +73,7 @@ import com.egoriku.opencodegostatus.data.DeviceAuthorization
 import com.egoriku.opencodegostatus.data.Localization
 import com.egoriku.opencodegostatus.data.SettingsStore
 import com.egoriku.opencodegostatus.data.StatusRepository
+import com.egoriku.opencodegostatus.data.WidgetFormat
 import com.egoriku.opencodegostatus.data.WidgetScheduler
 import com.egoriku.opencodegostatus.data.WidgetState
 import com.egoriku.opencodegostatus.widget.OpenCodeGoWidget
@@ -115,6 +116,7 @@ class MainActivity : ComponentActivity() {
                     store.thresholdAlerts = enabled
                 }
             }
+            var widgetFormat by remember { mutableStateOf(store.widgetFormat) }
             var widgetState by remember { mutableStateOf(store.loadWidgetState()) }
             var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
             var refreshing by remember { mutableStateOf(false) }
@@ -241,6 +243,7 @@ class MainActivity : ComponentActivity() {
                     signInError = signInError,
                     intervalMinutes = intervalMinutes,
                     thresholdAlerts = thresholdAlerts,
+                    widgetFormat = widgetFormat,
                     state = widgetState,
                     nowMillis = nowMillis,
                     refreshing = refreshing,
@@ -258,13 +261,19 @@ class MainActivity : ComponentActivity() {
                         saved = false
                     },
                     onThresholdAlertsChange = { setAlerts(it) },
+                    onWidgetFormatChange = {
+                        widgetFormat = it
+                        saved = false
+                    },
                     onSave = {
                         store.apiKey = apiKey.trim()
                         store.language = language
                         store.refreshIntervalMinutes = intervalMinutes
+                        store.widgetFormat = widgetFormat
                         WidgetScheduler.schedule(appContext, intervalMinutes)
                         saved = true
                         refresh()
+                        scope.launch { OpenCodeGoWidget().updateAll(appContext) }
                     },
                     onRefresh = { refresh() },
                     onSignIn = { startSignIn() },
@@ -398,6 +407,7 @@ private fun SettingsScreen(
     signInError: String?,
     intervalMinutes: Int,
     thresholdAlerts: Boolean,
+    widgetFormat: WidgetFormat,
     state: WidgetState,
     nowMillis: Long,
     refreshing: Boolean,
@@ -406,6 +416,7 @@ private fun SettingsScreen(
     onLanguageChange: (AppLanguage) -> Unit,
     onIntervalChange: (Int) -> Unit,
     onThresholdAlertsChange: (Boolean) -> Unit,
+    onWidgetFormatChange: (WidgetFormat) -> Unit,
     onSave: () -> Unit,
     onRefresh: () -> Unit,
     onSignIn: () -> Unit,
@@ -580,6 +591,14 @@ private fun SettingsScreen(
                         selected = intervalMinutes,
                         label = { strings.intervalLabel(it) },
                         onSelect = onIntervalChange,
+                    )
+
+                    ChoiceRow(
+                        title = strings.settingsWidgetFormat,
+                        options = WidgetFormat.entries,
+                        selected = widgetFormat,
+                        label = { strings.widgetFormatLabel(it) },
+                        onSelect = onWidgetFormatChange,
                     )
                 }
             }

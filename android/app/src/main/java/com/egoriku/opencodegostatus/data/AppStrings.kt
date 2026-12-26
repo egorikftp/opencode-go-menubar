@@ -41,6 +41,9 @@ class AppStrings(private val context: Context) {
     val settingsApiKeyHint: String = context.getString(R.string.settings_api_key_hint)
     val settingsLanguage: String = context.getString(R.string.settings_language)
     val settingsRefresh: String = context.getString(R.string.settings_refresh)
+    val settingsWidgetFormat: String = context.getString(R.string.settings_widget_format)
+    val widgetFormatFull: String = context.getString(R.string.widget_format_full)
+    val widgetFormatMonth: String = context.getString(R.string.widget_format_month)
 
     val languageSystem: String = context.getString(R.string.language_system)
 
@@ -49,6 +52,11 @@ class AppStrings(private val context: Context) {
         "week" -> context.getString(R.string.window_week)
         "month" -> context.getString(R.string.window_month)
         else -> id
+    }
+
+    fun widgetFormatLabel(format: WidgetFormat): String = when (format) {
+        WidgetFormat.FULL -> widgetFormatFull
+        WidgetFormat.MONTH -> widgetFormatMonth
     }
 
     fun languageLabel(language: AppLanguage): String = when (language) {
