@@ -40,6 +40,9 @@
     <string name="settings_language">Language</string>
     <string name="language_system">System</string>
     <string name="settings_refresh">Refresh frequency</string>
+    <string name="settings_widget_format">Widget format</string>
+    <string name="widget_format_full">All windows</string>
+    <string name="widget_format_month">Month only</string>
     <string name="interval_15m">15 minutes</string>
     <string name="interval_30m">30 minutes</string>
     <string name="interval_1h">1 hour</string>
