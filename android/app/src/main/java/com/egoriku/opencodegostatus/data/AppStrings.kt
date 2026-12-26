@@ -11,6 +11,8 @@ class AppStrings(private val context: Context) {
     val openSettings: String = context.getString(R.string.action_open_settings)
     val refresh: String = context.getString(R.string.action_refresh)
     val console: String = context.getString(R.string.action_open_console)
+    val addWidget: String = context.getString(R.string.action_add_widget)
+    val widgetPinUnavailable: String = context.getString(R.string.widget_pin_unavailable)
     val settings: String = context.getString(R.string.action_settings)
 
     val statusTitle: String = context.getString(R.string.status_title)

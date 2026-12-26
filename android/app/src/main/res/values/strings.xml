@@ -21,6 +21,8 @@
     <string name="action_refresh">Refresh</string>
     <string name="action_refresh_now">Refresh now</string>
     <string name="action_open_console">Open console</string>
+    <string name="action_add_widget">Add widget to home screen</string>
+    <string name="widget_pin_unavailable">Long-press the home screen and choose the OpenCode Go widget</string>
     <string name="action_settings">Settings</string>
     <string name="action_save">Save</string>
     <string name="action_saved">Saved</string>
