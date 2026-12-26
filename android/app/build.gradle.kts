@@ -22,6 +22,8 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // Debug signing keeps CI/release builds installable without managing a keystore secret.
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
