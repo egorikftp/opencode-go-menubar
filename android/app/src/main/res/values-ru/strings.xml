@@ -21,6 +21,8 @@
     <string name="action_refresh">Обновить</string>
     <string name="action_refresh_now">Обновить сейчас</string>
     <string name="action_open_console">Открыть консоль</string>
+    <string name="action_add_widget">Добавить виджет на главный экран</string>
+    <string name="widget_pin_unavailable">Зажмите главный экран и выберите виджет OpenCode Go</string>
     <string name="action_settings">Настройки</string>
     <string name="action_save">Сохранить</string>
     <string name="action_saved">Сохранено</string>

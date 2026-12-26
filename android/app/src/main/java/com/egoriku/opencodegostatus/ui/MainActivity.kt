@@ -1,9 +1,12 @@
 package com.egoriku.opencodegostatus.ui
 
 import android.Manifest
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.widget.Toast
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -80,6 +83,7 @@ import com.egoriku.opencodegostatus.data.LatestRelease
 import com.egoriku.opencodegostatus.data.WidgetScheduler
 import com.egoriku.opencodegostatus.data.WidgetState
 import com.egoriku.opencodegostatus.widget.OpenCodeGoWidget
+import com.egoriku.opencodegostatus.widget.OpenCodeGoWidgetReceiver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -275,6 +279,19 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onOpenRelease = { latestRelease?.let { openUrl(it.url) } },
+                    onAddWidget = {
+                        val manager = AppWidgetManager.getInstance(appContext)
+                        val requested = Build.VERSION.SDK_INT >= 26 &&
+                            manager.isRequestPinAppWidgetSupported &&
+                            manager.requestPinAppWidget(
+                                ComponentName(appContext, OpenCodeGoWidgetReceiver::class.java),
+                                null,
+                                null,
+                            )
+                        if (!requested) {
+                            Toast.makeText(appContext, strings.widgetPinUnavailable, Toast.LENGTH_LONG).show()
+                        }
+                    },
                     onApiKeyChange = {
                         apiKey = it
                         saved = false
@@ -444,6 +461,7 @@ private fun SettingsScreen(
     latestRelease: LatestRelease?,
     onCheckUpdates: () -> Unit,
     onOpenRelease: () -> Unit,
+    onAddWidget: () -> Unit,
     onApiKeyChange: (String) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
     onIntervalChange: (Int) -> Unit,
@@ -652,6 +670,10 @@ private fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(strings.console)
+            }
+
+            OutlinedButton(onClick = onAddWidget, modifier = Modifier.fillMaxWidth()) {
+                Text(strings.addWidget)
             }
 
             Text(
