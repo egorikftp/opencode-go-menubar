@@ -32,6 +32,10 @@
     <string name="status_extra_on">Extra Usage включён — фолбэк на кредиты</string>
     <string name="status_extra_off">Extra Usage выключен — блокировка после лимитов</string>
     <string name="status_refreshing">Обновление…</string>
+    <string name="alerts_title">Уведомлять при 70% / 90%</string>
+    <string name="alerts_hint">Системное уведомление при превышении порога использования</string>
+    <string name="alert_threshold">%1$s: использовано %2$d%% лимита</string>
+    <string name="notification_channel">Уведомления о лимитах</string>
 
     <string name="settings_language">Язык</string>
     <string name="language_system">Системный</string>

@@ -1,11 +1,16 @@
 package com.egoriku.opencodegostatus.ui
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -56,6 +62,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.glance.appwidget.updateAll
 import com.egoriku.opencodego.domain.UsageLevel
 import com.egoriku.opencodego.domain.UsageWindow as DomainUsageWindow
@@ -88,6 +95,26 @@ class MainActivity : ComponentActivity() {
             var language by remember { mutableStateOf(store.language) }
             var apiKey by remember { mutableStateOf(store.apiKey) }
             var intervalMinutes by remember { mutableStateOf(store.refreshIntervalMinutes) }
+            var thresholdAlerts by remember { mutableStateOf(store.thresholdAlerts) }
+            val notificationPermission = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                thresholdAlerts = granted
+                store.thresholdAlerts = granted
+            }
+            fun setAlerts(enabled: Boolean) {
+                if (enabled && Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(
+                        appContext,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    thresholdAlerts = enabled
+                    store.thresholdAlerts = enabled
+                }
+            }
             var widgetState by remember { mutableStateOf(store.loadWidgetState()) }
             var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
             var refreshing by remember { mutableStateOf(false) }
@@ -213,6 +240,7 @@ class MainActivity : ComponentActivity() {
                     signInPending = signInPending,
                     signInError = signInError,
                     intervalMinutes = intervalMinutes,
+                    thresholdAlerts = thresholdAlerts,
                     state = widgetState,
                     nowMillis = nowMillis,
                     refreshing = refreshing,
@@ -229,6 +257,7 @@ class MainActivity : ComponentActivity() {
                         intervalMinutes = it
                         saved = false
                     },
+                    onThresholdAlertsChange = { setAlerts(it) },
                     onSave = {
                         store.apiKey = apiKey.trim()
                         store.language = language
@@ -368,6 +397,7 @@ private fun SettingsScreen(
     signInPending: Boolean,
     signInError: String?,
     intervalMinutes: Int,
+    thresholdAlerts: Boolean,
     state: WidgetState,
     nowMillis: Long,
     refreshing: Boolean,
@@ -375,6 +405,7 @@ private fun SettingsScreen(
     onApiKeyChange: (String) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
     onIntervalChange: (Int) -> Unit,
+    onThresholdAlertsChange: (Boolean) -> Unit,
     onSave: () -> Unit,
     onRefresh: () -> Unit,
     onSignIn: () -> Unit,
@@ -524,6 +555,23 @@ private fun SettingsScreen(
                         selected = language,
                         label = { strings.languageLabel(it) },
                         onSelect = onLanguageChange,
+                    )
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = strings.alertsTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = thresholdAlerts,
+                            onCheckedChange = onThresholdAlertsChange,
+                        )
+                    }
+                    Text(
+                        text = strings.alertsHint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
                     ChoiceRow(

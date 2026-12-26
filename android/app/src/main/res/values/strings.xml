@@ -32,6 +32,10 @@
     <string name="status_extra_on">Extra Usage is on — fallback to credits</string>
     <string name="status_extra_off">Extra Usage is off — blocked after limits</string>
     <string name="status_refreshing">Refreshing…</string>
+    <string name="alerts_title">Notify at 70% / 90%</string>
+    <string name="alerts_hint">System notification when a usage window crosses a threshold</string>
+    <string name="alert_threshold">%1$s is at %2$d%% of its limit</string>
+    <string name="notification_channel">Usage alerts</string>
 
     <string name="settings_language">Language</string>
     <string name="language_system">System</string>

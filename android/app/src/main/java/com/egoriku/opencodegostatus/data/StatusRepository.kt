@@ -1,7 +1,18 @@
 package com.egoriku.opencodegostatus.data
 
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.egoriku.opencodego.domain.StatusParser
+import com.egoriku.opencodego.domain.UsageLevel
+import com.egoriku.opencodego.domain.UsageWindow
+import com.egoriku.opencodegostatus.R
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -36,6 +47,7 @@ class StatusRepository(context: Context) {
                     when (result) {
                         is FetchResult.Ok -> {
                             store.saveSnapshot(result.body, System.currentTimeMillis())
+                            checkThresholds(result.body)
                             return@withContext true
                         }
                         is FetchResult.Unauthorized -> {
@@ -76,6 +88,7 @@ class StatusRepository(context: Context) {
         when (val result = fetchStatus(key, null)) {
             is FetchResult.Ok -> {
                 store.saveSnapshot(result.body, System.currentTimeMillis())
+                checkThresholds(result.body)
                 true
             }
             is FetchResult.Unauthorized -> {
@@ -134,8 +147,57 @@ class StatusRepository(context: Context) {
         }
     }
 
+    private fun checkThresholds(body: String) {
+        if (!store.thresholdAlerts) return
+        val snapshot = StatusParser().parse(body).snapshot ?: return
+        val previous = ThresholdMonitor.levels
+        ThresholdMonitor.levels = snapshot.windows.associate { it.id to it.level }
+        snapshot.windows.forEach { window ->
+            val old = previous[window.id] ?: return@forEach
+            val crossed = (old == UsageLevel.NORMAL &&
+                (window.level == UsageLevel.WARNING || window.level == UsageLevel.CRITICAL)) ||
+                (old == UsageLevel.WARNING && window.level == UsageLevel.CRITICAL)
+            if (crossed) notifyThreshold(window)
+        }
+    }
+
+    private fun notifyThreshold(window: UsageWindow) {
+        val context = appContext
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) return
+
+        val manager = NotificationManagerCompat.from(context)
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    ALERT_CHANNEL_ID,
+                    context.getString(R.string.notification_channel),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                )
+            )
+        }
+        val title = AppStrings(Localization.localizedContext(context, store.language))
+            .windowTitle(window.id)
+        val text = context.getString(R.string.alert_threshold, title, window.percent)
+        val notification = NotificationCompat.Builder(context, ALERT_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_gauge)
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(text)
+            .setAutoCancel(true)
+            .build()
+        manager.notify(ALERT_NOTIFICATION_ID + window.percent, notification)
+    }
+
+    private object ThresholdMonitor {
+        var levels: Map<String, UsageLevel> = emptyMap()
+    }
+
     companion object {
         const val STATUS_URL = "https://opencode.ai/console/api/go/status"
         private const val TIMEOUT_MS = 20_000
+        private const val ALERT_CHANNEL_ID = "opencode_go_alerts"
+        private const val ALERT_NOTIFICATION_ID = 1000
     }
 }
