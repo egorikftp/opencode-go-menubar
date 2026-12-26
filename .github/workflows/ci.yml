@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+          cache-dependency-path: android/gradle/libs.versions.toml
+
+      - name: Shared tests
+        run: ./android/gradlew -p android :shared:jvmTest
+
+      - name: Build Android APKs
+        run: ./android/gradlew -p android :app:assembleDebug :app:assembleRelease
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+          cache-dependency-path: android/gradle/libs.versions.toml
+
+      - name: Build macOS app
+        run: |
+          xcodebuild -project OpenCodeGoStatus.xcodeproj \
+            -scheme OpenCodeGoStatus \
+            -configuration Release \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO build
