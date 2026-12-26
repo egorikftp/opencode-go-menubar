@@ -40,7 +40,7 @@ class StatusRepository(context: Context) {
                 if (accessToken != null) {
                     var result = fetchStatus(accessToken, store.oauthOrgId)
                     if (result is FetchResult.Unauthorized || result is FetchResult.Forbidden) {
-                        val refreshed = auth.freshAccessToken(force = true)
+                        val refreshed = auth.freshAccessToken(force = true, staleToken = accessToken)
                         if (refreshed != null) {
                             result = fetchStatus(refreshed, store.oauthOrgId)
                         }

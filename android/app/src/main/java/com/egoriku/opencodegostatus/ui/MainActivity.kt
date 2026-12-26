@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.glance.appwidget.updateAll
+import com.egoriku.opencodego.domain.DevicePollPolicy
 import com.egoriku.opencodego.domain.UsageLevel
 import com.egoriku.opencodego.domain.VersionComparator
 import com.egoriku.opencodego.domain.UsageWindow as DomainUsageWindow
@@ -84,6 +85,7 @@ import com.egoriku.opencodegostatus.data.WidgetScheduler
 import com.egoriku.opencodegostatus.data.WidgetState
 import com.egoriku.opencodegostatus.widget.OpenCodeGoWidget
 import com.egoriku.opencodegostatus.widget.OpenCodeGoWidgetReceiver
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -134,6 +136,7 @@ class MainActivity : ComponentActivity() {
             var signInPending by remember { mutableStateOf(false) }
             var signInError by remember { mutableStateOf<String?>(null) }
             var signInJob by remember { mutableStateOf<Job?>(null) }
+            var signInGeneration by remember { mutableStateOf(0) }
             var updateStatus by remember { mutableStateOf<String?>(null) }
             var latestRelease by remember { mutableStateOf<LatestRelease?>(null) }
             val currentVersion = remember {
@@ -179,58 +182,125 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            fun startSignIn() {
-                if (signInPending) return
+            fun launchSignInFlow(initialDevice: DeviceAuthorization?, openBrowser: Boolean) {
+                val generation = ++signInGeneration
+                signInJob?.cancel()
                 signInError = null
-                deviceLogin = null
                 signInPending = true
+                deviceLogin = initialDevice
                 signInJob = scope.launch {
                     val auth = AuthRepository(appContext)
-                    try {
-                        val device = auth.requestDeviceCode()
-                        deviceLogin = device
-                        openUrl(device.verificationUrl)
-                        var intervalMs = device.intervalSeconds * 1000L
-                        while (isActive) {
-                            if (System.currentTimeMillis() >= device.expiresAtMillis) {
-                                signInError = "expired_token"
-                                break
-                            }
-                            delay(intervalMs)
-                            val token = auth.pollToken(device.deviceCode)
-                            when (token.error) {
-                                null -> {
-                                    if (token.accessToken != null && auth.completeSignIn(token)) {
-                                        oauthSignedIn = true
-                                        oauthEmail = store.oauthEmail
-                                        deviceLogin = null
-                                        saved = false
-                                        refresh()
-                                        break
-                                    }
-                                    signInError = "invalid_response"
-                                    break
-                                }
-                                "authorization_pending" -> Unit
-                                "slow_down" -> intervalMs += 5000L
-                                else -> {
-                                    signInError = token.errorDescription ?: token.error
-                                    break
-                                }
-                            }
-                        }
+                    val device = initialDevice ?: try {
+                        auth.requestDeviceCode()
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        if (isActive) signInError = e.message ?: e.javaClass.simpleName
-                    } finally {
+                        if (generation == signInGeneration) {
+                            signInError = e.message ?: e.javaClass.simpleName
+                            signInPending = false
+                            signInJob = null
+                        }
+                        return@launch
+                    }
+                    if (generation != signInGeneration) return@launch
+                    if (initialDevice == null) {
+                        store.savePendingDevice(device)
+                        deviceLogin = device
+                    }
+                    if (openBrowser) openUrl(device.verificationUrl)
+                    val policy = DevicePollPolicy(device.expiresAtMillis, device.intervalSeconds)
+                    var terminalError: String? = null
+                    while (isActive) {
+                        val now = System.currentTimeMillis()
+                        if (policy.isExpired(now)) {
+                            terminalError = "expired_token"
+                            break
+                        }
+                        delay(policy.nextDelayMillis(now))
+                        if (policy.isExpired(System.currentTimeMillis())) {
+                            terminalError = "expired_token"
+                            break
+                        }
+                        val token = try {
+                            auth.pollToken(device.deviceCode)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: IOException) {
+                            // Transient network/5xx failure: keep polling until expiry.
+                            continue
+                        } catch (e: Exception) {
+                            terminalError = e.message ?: e.javaClass.simpleName
+                            break
+                        }
+                        when (token.error) {
+                            null -> {
+                                val access = token.accessToken
+                                if (access != null && auth.completeSignIn(token)) {
+                                    if (generation == signInGeneration) {
+                                        store.clearPendingDevice()
+                                        oauthSignedIn = true
+                                        oauthEmail = store.oauthEmail
+                                        deviceLogin = null
+                                        signInError = null
+                                        saved = false
+                                        signInPending = false
+                                        signInJob = null
+                                        scope.launch {
+                                            val email = auth.fetchAndStoreEmail(access)
+                                            if (email != null && generation == signInGeneration) {
+                                                oauthEmail = email
+                                            }
+                                        }
+                                        refresh()
+                                    }
+                                    return@launch
+                                }
+                                terminalError = "invalid_response"
+                                break
+                            }
+                            "authorization_pending" -> Unit
+                            "slow_down" -> policy.slowDown()
+                            "invalid_response" -> Unit
+                            else -> {
+                                terminalError = token.errorDescription ?: token.error
+                                break
+                            }
+                        }
+                    }
+                    if (generation == signInGeneration) {
+                        signInError = terminalError
                         signInPending = false
-                        if (signInError != null) deviceLogin = null
+                        deviceLogin = null
+                        signInJob = null
+                        if (terminalError != null) store.clearPendingDevice()
                     }
                 }
             }
 
+            fun startSignIn() {
+                if (signInPending) return
+                launchSignInFlow(initialDevice = null, openBrowser = true)
+            }
+
+            fun cancelSignIn() {
+                signInGeneration++
+                signInJob?.cancel()
+                signInJob = null
+                signInPending = false
+                deviceLogin = null
+                signInError = null
+                store.clearPendingDevice()
+            }
+
             LaunchedEffect(Unit) {
+                val pending = store.loadPendingDevice()
+                if (pending != null) {
+                    if (store.hasOAuth) {
+                        store.clearPendingDevice()
+                    } else {
+                        launchSignInFlow(initialDevice = pending, openBrowser = false)
+                    }
+                }
                 if (store.hasCredentials) refresh()
                 while (isActive) {
                     delay(60_000)
@@ -322,21 +392,12 @@ class MainActivity : ComponentActivity() {
                     onRefresh = { refresh() },
                     onSignIn = { startSignIn() },
                     onOpenPage = { deviceLogin?.let { openUrl(it.verificationUrl) } },
-                    onCancelSignIn = {
-                        signInJob?.cancel()
-                        signInJob = null
-                        signInPending = false
-                        deviceLogin = null
-                        signInError = null
-                    },
+                    onCancelSignIn = { cancelSignIn() },
                     onSignOut = {
-                        signInJob?.cancel()
-                        signInJob = null
-                        signInPending = false
-                        deviceLogin = null
-                        signInError = null
+                        cancelSignIn()
                         scope.launch {
-                            AuthRepository(appContext).revoke()
+                            val auth = AuthRepository(appContext)
+                            auth.revoke()
                             store.clearOAuth()
                             oauthSignedIn = false
                             oauthEmail = null
