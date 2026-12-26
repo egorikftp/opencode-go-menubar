@@ -65,7 +65,17 @@ The debug APK is written to `android/app/build/outputs/apk/debug/`. Install with
 
 ```sh
 ./android/gradlew -p android :shared:jvmTest
+./android/gradlew -p android :app:testDebugUnitTest
 ```
+
+## Release signing
+
+By default CI release builds are signed with the Android debug key and ad-hoc macOS signing so they stay installable without repository secrets. To publish production-signed artifacts, add repository secrets:
+
+- Android: `ANDROID_KEYSTORE_BASE64` (base64 of the release `.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+- macOS: `MACOS_CERTIFICATE_P12_BASE64`, `MACOS_CERTIFICATE_PASSWORD`, `MACOS_TEAM_ID`, plus optional `MACOS_NOTARY_APPLE_ID` and `MACOS_NOTARY_PASSWORD` for notarization.
+
+Locally the release keystore can be supplied with Gradle properties: `-PreleaseKeystorePath=... -PreleaseKeystorePassword=... -PreleaseKeyAlias=... -PreleaseKeyPassword=...`.
 
 ## Authentication
 
