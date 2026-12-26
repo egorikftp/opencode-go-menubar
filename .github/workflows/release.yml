@@ -2,15 +2,55 @@ name: Release
 
 on:
   push:
-    tags:
-      - "v*"
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
 
 permissions:
   contents: write
 
 jobs:
-  android:
+  prepare:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version_name: ${{ steps.version.outputs.version_name }}
+      version_code: ${{ steps.version.outputs.version_code }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Compute next patch version
+        id: version
+        run: |
+          git fetch --tags --force --quiet
+          latest="$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
+          if [[ -z "$latest" ]]; then
+            major=0; minor=1; patch=0
+          else
+            IFS=. read -r major minor patch <<< "${latest#v}"
+            patch=$((patch + 1))
+          fi
+          tag="v${major}.${minor}.${patch}"
+          code=$((major * 1000000 + minor * 1000 + patch))
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version_name=${major}.${minor}.${patch}" >> "$GITHUB_OUTPUT"
+          echo "version_code=$code" >> "$GITHUB_OUTPUT"
+          echo "Next release: $tag (versionCode $code)"
+
+  android:
+    needs: prepare
+    runs-on: ubuntu-latest
+    env:
+      APP_VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+      APP_VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -23,20 +63,11 @@ jobs:
           cache: gradle
           cache-dependency-path: android/gradle/libs.versions.toml
 
-      - name: Resolve version from tag
-        run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Expected tag vMAJOR.MINOR.PATCH, got $GITHUB_REF_NAME" >&2
-            exit 1
-          fi
-          IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
-          VERSION_CODE=$((MAJOR * 1000000 + MINOR * 1000 + PATCH))
-          echo "APP_VERSION_NAME=$VERSION" >> "$GITHUB_ENV"
-          echo "APP_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
-
       - name: Shared tests
         run: ./android/gradlew -p android :shared:jvmTest :app:testDebugUnitTest
+
+      - name: Android unit tests
+        run: ./android/gradlew -p android :app:testDebugUnitTest
 
       - name: Build Android APKs
         run: |
@@ -48,8 +79,8 @@ jobs:
       - name: Collect APKs
         run: |
           mkdir -p release-artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk "release-artifacts/OpenCodeGo-debug-${GITHUB_REF_NAME}.apk"
-          cp android/app/build/outputs/apk/release/app-release.apk "release-artifacts/OpenCodeGo-${GITHUB_REF_NAME}.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "release-artifacts/OpenCodeGo-debug-${RELEASE_TAG}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "release-artifacts/OpenCodeGo-${RELEASE_TAG}.apk"
           ls -lh release-artifacts
 
       - name: Upload APKs
@@ -59,7 +90,12 @@ jobs:
           path: release-artifacts/*
 
   macos:
+    needs: prepare
     runs-on: macos-latest
+    env:
+      APP_VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+      APP_VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -72,18 +108,6 @@ jobs:
           cache: gradle
           cache-dependency-path: android/gradle/libs.versions.toml
 
-      - name: Resolve version from tag
-        run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Expected tag vMAJOR.MINOR.PATCH, got $GITHUB_REF_NAME" >&2
-            exit 1
-          fi
-          IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
-          VERSION_CODE=$((MAJOR * 1000000 + MINOR * 1000 + PATCH))
-          echo "APP_VERSION_NAME=$VERSION" >> "$GITHUB_ENV"
-          echo "APP_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
-
       - name: Build macOS app
         run: |
           xcodebuild -project OpenCodeGoStatus.xcodeproj \
@@ -93,16 +117,18 @@ jobs:
             MARKETING_VERSION="$APP_VERSION_NAME" \
             CURRENT_PROJECT_VERSION="$APP_VERSION_CODE" \
             CODE_SIGNING_ALLOWED=NO build
-          (cd build/DerivedData/Build/Products/Release && zip -q -r "$GITHUB_WORKSPACE/build/OpenCodeGoStatus-macOS.zip" OpenCodeGoStatus.app)
+          ditto -c -k --keepParent \
+            build/DerivedData/Build/Products/Release/OpenCodeGoStatus.app \
+            "build/OpenCodeGoStatus-macOS-${RELEASE_TAG}.zip"
 
       - name: Upload macOS app
         uses: actions/upload-artifact@v7
         with:
           name: macos-artifacts
-          path: build/OpenCodeGoStatus-macOS.zip
+          path: build/OpenCodeGoStatus-macOS-*.zip
 
   publish:
-    needs: [android, macos]
+    needs: [prepare, android, macos]
     runs-on: ubuntu-latest
     steps:
       - name: Download artifacts
@@ -115,5 +141,8 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ needs.prepare.outputs.tag }}
           generate_release_notes: true
           files: release-artifacts/*
