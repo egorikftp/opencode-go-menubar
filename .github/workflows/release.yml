@@ -81,14 +81,13 @@ jobs:
             echo "has_keystore=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build Android APKs
+      - name: Build Android APK
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           COMMON=(-p android -PappVersionName="$APP_VERSION_NAME" -PappVersionCode="$APP_VERSION_CODE")
-          ./android/gradlew "${COMMON[@]}" :app:assembleDebug
           SIGNING=()
           if [ "${{ steps.signing.outputs.has_keystore }}" = "true" ]; then
             SIGNING=(
@@ -100,14 +99,13 @@ jobs:
           fi
           ./android/gradlew "${COMMON[@]}" "${SIGNING[@]}" :app:assembleRelease
 
-      - name: Collect APKs
+      - name: Collect APK
         run: |
           mkdir -p release-artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk "release-artifacts/OpenCodeGo-debug-${RELEASE_TAG}.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "release-artifacts/OpenCodeGo-${RELEASE_TAG}.apk"
           ls -lh release-artifacts
 
-      - name: Upload APKs
+      - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
           name: android-artifacts
