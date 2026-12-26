@@ -68,7 +68,7 @@ final class StatusModel: ObservableObject {
     @Published var signInError: String?
 
     @Published var apiKey: String {
-        didSet { UserDefaults.standard.set(apiKey, forKey: Self.apiKeyKey) }
+        didSet { KeychainStore.write(apiKey, for: Self.apiKeyKey) }
     }
 
     @Published var refreshInterval: TimeInterval {
@@ -107,14 +107,19 @@ final class StatusModel: ObservableObject {
     }
 
     init() {
-        let stored = UserDefaults.standard.double(forKey: Self.refreshIntervalKey)
+        let defaults = UserDefaults.standard
+        KeychainStore.migrateLegacyKeys(
+            from: defaults,
+            keys: [Self.apiKeyKey, Self.oauthAccessKey, Self.oauthRefreshKey]
+        )
+        let stored = defaults.double(forKey: Self.refreshIntervalKey)
         refreshInterval = stored > 0 ? stored : 1800
-        menuBarFormat = UserDefaults.standard.string(forKey: Self.menuBarFormatKey)
+        menuBarFormat = defaults.string(forKey: Self.menuBarFormatKey)
             .flatMap(MenuBarFormat.init(rawValue:)) ?? .rings
-        apiKey = UserDefaults.standard.string(forKey: Self.apiKeyKey) ?? ""
-        signedIn = !(UserDefaults.standard.string(forKey: Self.oauthAccessKey) ?? "").isEmpty
-            || !(UserDefaults.standard.string(forKey: Self.oauthRefreshKey) ?? "").isEmpty
-        oauthEmail = UserDefaults.standard.string(forKey: Self.oauthEmailKey)
+        apiKey = KeychainStore.read(Self.apiKeyKey) ?? ""
+        signedIn = !(KeychainStore.read(Self.oauthAccessKey) ?? "").isEmpty
+            || !(KeychainStore.read(Self.oauthRefreshKey) ?? "").isEmpty
+        oauthEmail = defaults.string(forKey: Self.oauthEmailKey)
         refresh()
         scheduleTimer()
     }
@@ -129,11 +134,11 @@ final class StatusModel: ObservableObject {
     // MARK: OAuth session
 
     private var storedAccessToken: String {
-        UserDefaults.standard.string(forKey: Self.oauthAccessKey) ?? ""
+        KeychainStore.read(Self.oauthAccessKey) ?? ""
     }
 
     private var storedRefreshToken: String {
-        UserDefaults.standard.string(forKey: Self.oauthRefreshKey) ?? ""
+        KeychainStore.read(Self.oauthRefreshKey) ?? ""
     }
 
     private var storedExpiresAt: TimeInterval {
@@ -152,8 +157,8 @@ final class StatusModel: ObservableObject {
         email: String?
     ) {
         let defaults = UserDefaults.standard
-        defaults.set(accessToken, forKey: Self.oauthAccessKey)
-        defaults.set(refreshToken, forKey: Self.oauthRefreshKey)
+        KeychainStore.write(accessToken, for: Self.oauthAccessKey)
+        KeychainStore.write(refreshToken, for: Self.oauthRefreshKey)
         defaults.set(expiresAt, forKey: Self.oauthExpiresAtKey)
         defaults.set(orgId, forKey: Self.oauthOrgIdKey)
         defaults.set(email, forKey: Self.oauthEmailKey)
@@ -162,8 +167,8 @@ final class StatusModel: ObservableObject {
 
     private func clearOAuthSession() {
         let defaults = UserDefaults.standard
-        defaults.removeObject(forKey: Self.oauthAccessKey)
-        defaults.removeObject(forKey: Self.oauthRefreshKey)
+        KeychainStore.delete(Self.oauthAccessKey)
+        KeychainStore.delete(Self.oauthRefreshKey)
         defaults.removeObject(forKey: Self.oauthExpiresAtKey)
         defaults.removeObject(forKey: Self.oauthOrgIdKey)
         defaults.removeObject(forKey: Self.oauthEmailKey)
