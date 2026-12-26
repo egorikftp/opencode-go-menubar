@@ -27,6 +27,9 @@ jobs:
       - name: Shared tests
         run: ./android/gradlew -p android :shared:jvmTest
 
+      - name: Android unit tests
+        run: ./android/gradlew -p android :app:testDebugUnitTest
+
       - name: Build Android APKs
         run: ./android/gradlew -p android :app:assembleDebug :app:assembleRelease
 

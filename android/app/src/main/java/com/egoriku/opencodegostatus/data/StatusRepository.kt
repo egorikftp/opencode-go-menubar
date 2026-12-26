@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.egoriku.opencodego.domain.StatusParser
+import com.egoriku.opencodego.domain.ThresholdPolicy
 import com.egoriku.opencodego.domain.UsageLevel
 import com.egoriku.opencodego.domain.UsageWindow
 import com.egoriku.opencodegostatus.R
@@ -152,12 +153,10 @@ class StatusRepository(context: Context) {
         val snapshot = StatusParser().parse(body).snapshot ?: return
         val previous = ThresholdMonitor.levels
         ThresholdMonitor.levels = snapshot.windows.associate { it.id to it.level }
+        val policy = ThresholdPolicy()
         snapshot.windows.forEach { window ->
-            val old = previous[window.id] ?: return@forEach
-            val crossed = (old == UsageLevel.NORMAL &&
-                (window.level == UsageLevel.WARNING || window.level == UsageLevel.CRITICAL)) ||
-                (old == UsageLevel.WARNING && window.level == UsageLevel.CRITICAL)
-            if (crossed) notifyThreshold(window)
+            val old = previous[window.id]
+            if (policy.shouldNotify(old, window.level)) notifyThreshold(window)
         }
     }
 
