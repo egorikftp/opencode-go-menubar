@@ -1,5 +1,6 @@
 import OpenCodeGoDomain
 import SwiftUI
+import UserNotifications
 
 // MARK: - Errors
 
@@ -36,6 +37,7 @@ final class StatusModel: ObservableObject {
     static let apiKeyKey = "apiKey"
     static let refreshIntervalKey = "refreshInterval"
     static let menuBarFormatKey = "menuBarFormat"
+    static let thresholdAlertsKey = "thresholdAlerts"
     static let oauthAccessKey = "oauthAccessToken"
     static let oauthRefreshKey = "oauthRefreshToken"
     static let oauthExpiresAtKey = "oauthExpiresAt"
@@ -85,6 +87,9 @@ final class StatusModel: ObservableObject {
         didSet { UserDefaults.standard.set(menuBarFormat.rawValue, forKey: Self.menuBarFormatKey) }
     }
 
+    @Published var thresholdAlerts: Bool
+    private var lastLevels: [String: UsageLevel] = [:]
+
     var menuLabel: String {
         switch menuBarFormat {
         case .rings, .allWindows:
@@ -120,6 +125,7 @@ final class StatusModel: ObservableObject {
         refreshInterval = stored > 0 ? stored : 86400
         menuBarFormat = defaults.string(forKey: Self.menuBarFormatKey)
             .flatMap(MenuBarFormat.init(rawValue:)) ?? .rings
+        thresholdAlerts = defaults.bool(forKey: Self.thresholdAlertsKey)
         apiKey = KeychainStore.read(Self.apiKeyKey) ?? ""
         signedIn = !(KeychainStore.read(Self.oauthAccessKey) ?? "").isEmpty
             || !(KeychainStore.read(Self.oauthRefreshKey) ?? "").isEmpty
@@ -415,10 +421,55 @@ final class StatusModel: ObservableObject {
         }
     }
 
+    func setThresholdAlerts(_ enabled: Bool) {
+        guard enabled else {
+            thresholdAlerts = false
+            UserDefaults.standard.set(false, forKey: Self.thresholdAlertsKey)
+            return
+        }
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { [weak self] granted, _ in
+            Task { @MainActor in
+                self?.thresholdAlerts = granted
+                UserDefaults.standard.set(granted, forKey: Self.thresholdAlertsKey)
+            }
+        }
+    }
+
+    private func notifyThreshold(_ window: UsageWindow) {
+        let center = UNUserNotificationCenter.current()
+        let windowName = NSLocalizedString("window.\(window.id)", bundle: .main, comment: "")
+        let body = String(
+            format: NSLocalizedString("alert.threshold", bundle: .main, comment: ""),
+            windowName,
+            "\(window.percent)"
+        )
+        let content = UNMutableNotificationContent()
+        content.title = "OpenCode Go"
+        content.body = body
+        content.sound = .default
+        center.add(
+            UNNotificationRequest(
+                identifier: "threshold-\(window.id)-\(window.level)",
+                content: content,
+                trigger: nil
+            )
+        )
+    }
+
     private func apply(_ body: String) throws {
         let parsed = StatusParser().parse(json: body)
         guard let snapshot = parsed.snapshot else {
             throw StatusError.invalidResponse
+        }
+        let previousLevels = lastLevels
+        lastLevels = Dictionary(uniqueKeysWithValues: snapshot.windows.map { ($0.id, $0.level) })
+        if thresholdAlerts {
+            for window in snapshot.windows {
+                let old = previousLevels[window.id]
+                let crossed = (old == .NORMAL && (window.level == .WARNING || window.level == .CRITICAL))
+                    || (old == .WARNING && window.level == .CRITICAL)
+                if crossed { notifyThreshold(window) }
+            }
         }
         self.windows = snapshot.windows
         self.endsAt = snapshot.endsAtEpochMillis.map {
@@ -721,6 +772,18 @@ struct SettingsView: View {
                     .fixedSize()
                 }
                 Text(loc.t("menubar.hint"))
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle(loc.t("settings.alerts"), isOn: Binding(
+                    get: { model.thresholdAlerts },
+                    set: { model.setThresholdAlerts($0) }
+                ))
+                .font(.system(size: 12, weight: .semibold))
+                Text(loc.t("alerts.hint"))
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)

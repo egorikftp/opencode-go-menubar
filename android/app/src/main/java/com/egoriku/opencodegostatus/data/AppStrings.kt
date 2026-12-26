@@ -19,6 +19,8 @@ class AppStrings(private val context: Context) {
     val statusExtraOn: String = context.getString(R.string.status_extra_on)
     val statusExtraOff: String = context.getString(R.string.status_extra_off)
     val statusRefreshing: String = context.getString(R.string.status_refreshing)
+    val alertsTitle: String = context.getString(R.string.alerts_title)
+    val alertsHint: String = context.getString(R.string.alerts_hint)
     val stale: String = context.getString(R.string.widget_stale)
     val refreshNow: String = context.getString(R.string.action_refresh_now)
 

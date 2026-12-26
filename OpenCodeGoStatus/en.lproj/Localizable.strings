@@ -31,6 +31,9 @@
 "menubar.format.all" = "Numbers";
 "menubar.format.month" = "Month only";
 "menubar.hint" = "Rings: 5h / Week / Month · Numbers: 4/82/71% · Month only: OC 71%";
+"settings.alerts" = "Notify at 70% / 90%";
+"alerts.hint" = "System notification when a usage window crosses a threshold";
+"alert.threshold" = "%@ is at %@%% of its limit";
 "interval.5m" = "5 minutes";
 "interval.15m" = "15 minutes";
 "interval.30m" = "30 minutes";

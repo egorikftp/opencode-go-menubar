@@ -135,6 +135,10 @@ class SettingsStore(context: Context) {
             .apply()
     }
 
+    var thresholdAlerts: Boolean
+        get() = prefs.getBoolean(KEY_THRESHOLD_ALERTS, false)
+        set(value) = prefs.edit().putBoolean(KEY_THRESHOLD_ALERTS, value).apply()
+
     var language: AppLanguage
         get() = AppLanguage.fromStorage(prefs.getString(KEY_LANGUAGE, null))
         set(value) = prefs.edit().putString(KEY_LANGUAGE, value.storageValue).apply()
@@ -201,6 +205,7 @@ class SettingsStore(context: Context) {
         private const val KEY_OAUTH_ORG_ID = "oauth_org_id"
         private const val KEY_OAUTH_EMAIL = "oauth_email"
         private const val KEY_LANGUAGE = "language"
+        private const val KEY_THRESHOLD_ALERTS = "threshold_alerts"
         private const val KEY_REFRESH_INTERVAL = "refresh_interval_minutes"
         private const val KEY_LAST_BODY = "last_body"
         private const val KEY_LAST_UPDATED = "last_updated_millis"
