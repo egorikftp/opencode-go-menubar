@@ -1,6 +1,7 @@
 package com.egoriku.opencodegostatus.data
 
 import android.content.Context
+import com.egoriku.opencodego.domain.TimeFormatter
 import android.content.res.Configuration
 import java.text.DateFormat
 import java.text.SimpleDateFormat
@@ -45,6 +46,11 @@ object Localization {
         language: AppLanguage,
         dateStyle: Int = DateFormat.MEDIUM,
     ): String = DateFormat.getDateInstance(dateStyle, language.locale()).format(Date(millis))
+
+    fun formatRemaining(nowMillis: Long, targetMillis: Long, language: AppLanguage): String {
+        val locale = if (language.locale().language == "ru") "ru" else "en"
+        return TimeFormatter().formatRemaining(nowMillis, targetMillis, locale)
+    }
 
     /** Formats using a CLDR skeleton such as `MMMdjmm`, respecting the locale's order and 12/24h setting. */
     fun formatSkeleton(millis: Long, skeleton: String, language: AppLanguage): String {

@@ -89,6 +89,7 @@ class MainActivity : ComponentActivity() {
             var apiKey by remember { mutableStateOf(store.apiKey) }
             var intervalMinutes by remember { mutableStateOf(store.refreshIntervalMinutes) }
             var widgetState by remember { mutableStateOf(store.loadWidgetState()) }
+            var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
             var refreshing by remember { mutableStateOf(false) }
             var saved by remember { mutableStateOf(false) }
             var oauthSignedIn by remember { mutableStateOf(store.hasOAuth) }
@@ -188,6 +189,10 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(Unit) {
                 if (store.hasCredentials) refresh()
+                while (isActive) {
+                    delay(60_000)
+                    nowMillis = System.currentTimeMillis()
+                }
             }
 
             LaunchedEffect(saved) {
@@ -209,6 +214,7 @@ class MainActivity : ComponentActivity() {
                     signInError = signInError,
                     intervalMinutes = intervalMinutes,
                     state = widgetState,
+                    nowMillis = nowMillis,
                     refreshing = refreshing,
                     saved = saved,
                     onApiKeyChange = {
@@ -363,6 +369,7 @@ private fun SettingsScreen(
     signInError: String?,
     intervalMinutes: Int,
     state: WidgetState,
+    nowMillis: Long,
     refreshing: Boolean,
     saved: Boolean,
     onApiKeyChange: (String) -> Unit,
@@ -391,6 +398,7 @@ private fun SettingsScreen(
                 strings = strings,
                 language = language,
                 state = state,
+                nowMillis = nowMillis,
                 refreshing = refreshing,
                 onRefresh = onRefresh,
             )
@@ -557,6 +565,7 @@ private fun StatusCard(
     strings: AppStrings,
     language: AppLanguage,
     state: WidgetState,
+    nowMillis: Long,
     refreshing: Boolean,
     onRefresh: () -> Unit,
 ) {
@@ -601,7 +610,12 @@ private fun StatusCard(
                 }
             } else {
                 snapshot.windows.forEach { window ->
-                    MeterRow(window = window, strings = strings, language = language)
+                    MeterRow(
+                        window = window,
+                        strings = strings,
+                        language = language,
+                        nowMillis = nowMillis,
+                    )
                 }
 
                 if (state.errorKind != null) {
@@ -649,7 +663,12 @@ private fun StatusCard(
 }
 
 @Composable
-private fun MeterRow(window: DomainUsageWindow, strings: AppStrings, language: AppLanguage) {
+private fun MeterRow(
+    window: DomainUsageWindow,
+    strings: AppStrings,
+    language: AppLanguage,
+    nowMillis: Long,
+) {
     val accent = usageColor(window.level)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -683,13 +702,21 @@ private fun MeterRow(window: DomainUsageWindow, strings: AppStrings, language: A
             color = accent,
             trackColor = MaterialTheme.colorScheme.surfaceVariant,
         )
-        Text(
-            text = strings.resets(
-                Localization.formatSkeleton(window.resetsAtEpochMillis, "MMMdjmm", language),
-            ),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = strings.resets(
+                    Localization.formatSkeleton(window.resetsAtEpochMillis, "MMMdjmm", language),
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = Localization.formatRemaining(nowMillis, window.resetsAtEpochMillis, language),
+                style = MaterialTheme.typography.labelSmall,
+                color = accent,
+            )
+        }
     }
 }
 
