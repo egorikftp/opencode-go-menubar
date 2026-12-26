@@ -38,6 +38,11 @@
 "error.notConfigured" = "Not signed in — sign in or add an API key";
 "error.invalidKey" = "Invalid API key";
 "error.sessionExpired" = "Session expired — sign in again";
+"error.noGo" = "No active OpenCode Go subscription on this account";
+"oauth.error.expiredToken" = "Sign-in code expired — try again";
+"oauth.error.accessDenied" = "Sign-in cancelled";
+"oauth.error.invalidGrant" = "Sign-in session expired — sign in again";
+"oauth.error.slowDown" = "Too many attempts — please retry";
 "error.invalidResponse" = "Unexpected server response";
 "error.server" = "Server error (%ld)";
 "error.other" = "Error: %@";

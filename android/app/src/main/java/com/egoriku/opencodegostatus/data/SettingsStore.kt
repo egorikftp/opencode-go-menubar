@@ -11,6 +11,7 @@ enum class StoredErrorKind {
     NOT_CONFIGURED,
     INVALID_KEY,
     SESSION_EXPIRED,
+    NO_GO_SUBSCRIPTION,
     INVALID_RESPONSE,
     NETWORK,
     SERVER,

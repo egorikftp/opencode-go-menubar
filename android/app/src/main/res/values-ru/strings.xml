@@ -57,6 +57,11 @@
     <string name="error_not_configured">Вход не выполнен — войдите или укажите API-ключ</string>
     <string name="error_invalid_key">Неверный API-ключ</string>
     <string name="error_session_expired">Сессия истекла — войдите снова</string>
+    <string name="error_no_go">На этом аккаунте нет активной подписки OpenCode Go</string>
+    <string name="oauth_error_expired_token">Код подтверждения истёк — попробуйте снова</string>
+    <string name="oauth_error_access_denied">Вход отменён</string>
+    <string name="oauth_error_invalid_grant">Сессия входа истекла — войдите снова</string>
+    <string name="oauth_error_slow_down">Слишком много попыток — повторите позже</string>
     <string name="error_invalid_response">Неожиданный ответ сервера</string>
     <string name="error_network">Ошибка сети: %1$s</string>
     <string name="error_server">Ошибка сервера (%1$d)</string>

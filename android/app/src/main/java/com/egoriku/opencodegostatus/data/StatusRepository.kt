@@ -20,13 +20,14 @@ class StatusRepository(context: Context) {
      */
     suspend fun refresh(): Boolean = withContext(Dispatchers.IO) {
         var sessionRejected = false
+        var oauthForbidden = false
 
         if (auth.isSignedIn()) {
             try {
                 val accessToken = auth.freshAccessToken()
                 if (accessToken != null) {
                     var result = fetchStatus(accessToken, store.oauthOrgId)
-                    if (result is FetchResult.Unauthorized) {
+                    if (result is FetchResult.Unauthorized || result is FetchResult.Forbidden) {
                         val refreshed = auth.freshAccessToken(force = true)
                         if (refreshed != null) {
                             result = fetchStatus(refreshed, store.oauthOrgId)
@@ -40,6 +41,9 @@ class StatusRepository(context: Context) {
                         is FetchResult.Unauthorized -> {
                             auth.signOut()
                             sessionRejected = true
+                        }
+                        is FetchResult.Forbidden -> {
+                            oauthForbidden = true
                         }
                         is FetchResult.Failed -> {
                             store.saveError(result.kind, result.detail)
@@ -60,7 +64,12 @@ class StatusRepository(context: Context) {
 
         val key = store.apiKey.trim()
         if (key.isEmpty()) {
-            store.saveError(if (sessionRejected) StoredErrorKind.SESSION_EXPIRED else StoredErrorKind.NOT_CONFIGURED)
+            val kind = when {
+                sessionRejected -> StoredErrorKind.SESSION_EXPIRED
+                oauthForbidden -> StoredErrorKind.NO_GO_SUBSCRIPTION
+                else -> StoredErrorKind.NOT_CONFIGURED
+            }
+            store.saveError(kind)
             return@withContext false
         }
 
@@ -73,6 +82,10 @@ class StatusRepository(context: Context) {
                 store.saveError(StoredErrorKind.INVALID_KEY)
                 false
             }
+            is FetchResult.Forbidden -> {
+                store.saveError(StoredErrorKind.NO_GO_SUBSCRIPTION)
+                false
+            }
             is FetchResult.Failed -> {
                 store.saveError(result.kind, result.detail)
                 false
@@ -83,6 +96,7 @@ class StatusRepository(context: Context) {
     private sealed class FetchResult {
         data class Ok(val body: String) : FetchResult()
         data object Unauthorized : FetchResult()
+        data object Forbidden : FetchResult()
         data class Failed(val kind: StoredErrorKind, val detail: String?) : FetchResult()
     }
 
@@ -102,6 +116,7 @@ class StatusRepository(context: Context) {
 
             val code = connection.responseCode
             if (code == HttpURLConnection.HTTP_UNAUTHORIZED) return FetchResult.Unauthorized
+            if (code == HttpURLConnection.HTTP_FORBIDDEN) return FetchResult.Forbidden
             if (code != HttpURLConnection.HTTP_OK) {
                 return FetchResult.Failed(StoredErrorKind.SERVER, code.toString())
             }

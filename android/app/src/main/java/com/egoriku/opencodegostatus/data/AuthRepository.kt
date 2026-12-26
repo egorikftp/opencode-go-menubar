@@ -6,6 +6,7 @@ import com.egoriku.opencodego.domain.OAuthTokenResult
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -128,6 +129,34 @@ class AuthRepository(context: Context) {
         newAccess
     }
 
+    /** Best-effort server-side revocation of the refresh token before local cleanup. */
+    suspend fun revoke() = withContext(Dispatchers.IO) {
+        val refresh = store.oauthRefreshToken
+        if (refresh.isBlank()) return@withContext
+        val body = buildString {
+            append("token=").append(URLEncoder.encode(refresh, "UTF-8"))
+            append("&token_type_hint=refresh_token")
+            append("&client_id=").append(URLEncoder.encode(CLIENT_ID, "UTF-8"))
+        }
+        var connection: HttpURLConnection? = null
+        try {
+            connection = (URL(REVOKE_URL).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = REVOKE_TIMEOUT_MS
+                readTimeout = REVOKE_TIMEOUT_MS
+                doOutput = true
+                setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                setRequestProperty("User-Agent", USER_AGENT)
+            }
+            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            connection.responseCode
+        } catch (_: Exception) {
+            // Revocation is best-effort; local credentials are removed regardless.
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
     fun signOut() {
         store.clearOAuth()
     }
@@ -191,9 +220,11 @@ class AuthRepository(context: Context) {
         const val DEVICE_CODE_URL = "$ORIGIN/auth/device/code"
         const val DEVICE_TOKEN_URL = "$ORIGIN/auth/device/token"
         const val USER_URL = "$ORIGIN/api/user"
+        const val REVOKE_URL = "$ORIGIN/auth/oauth/revoke"
         const val DEVICE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code"
         const val USER_AGENT = "OpenCodeGoStatus-Android/0.1"
         private const val TIMEOUT_MS = 20_000
+        private const val REVOKE_TIMEOUT_MS = 5_000
         private const val REFRESH_WINDOW_MS = 5 * 60 * 1000L
     }
 }

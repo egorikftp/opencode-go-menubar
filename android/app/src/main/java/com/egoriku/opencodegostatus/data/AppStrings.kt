@@ -72,12 +72,22 @@ class AppStrings(private val context: Context) {
 
     fun staleUpdated(time: String): String = context.getString(R.string.widget_stale_updated, time)
 
-    fun signInError(detail: String): String = context.getString(R.string.settings_sign_in_error, detail)
+    fun signInError(detail: String): String {
+        val localized = when (detail) {
+            "expired_token" -> context.getString(R.string.oauth_error_expired_token)
+            "access_denied" -> context.getString(R.string.oauth_error_access_denied)
+            "invalid_grant" -> context.getString(R.string.oauth_error_invalid_grant)
+            "slow_down" -> context.getString(R.string.oauth_error_slow_down)
+            else -> detail
+        }
+        return context.getString(R.string.settings_sign_in_error, localized)
+    }
 
     fun error(kind: StoredErrorKind, detail: String?): String = when (kind) {
         StoredErrorKind.NOT_CONFIGURED -> context.getString(R.string.error_not_configured)
         StoredErrorKind.INVALID_KEY -> context.getString(R.string.error_invalid_key)
         StoredErrorKind.SESSION_EXPIRED -> context.getString(R.string.error_session_expired)
+        StoredErrorKind.NO_GO_SUBSCRIPTION -> context.getString(R.string.error_no_go)
         StoredErrorKind.INVALID_RESPONSE -> context.getString(R.string.error_invalid_response)
         StoredErrorKind.NETWORK -> context.getString(R.string.error_network, detail.orEmpty())
         StoredErrorKind.SERVER -> context.getString(
