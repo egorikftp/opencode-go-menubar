@@ -31,8 +31,8 @@ jobs:
       - name: Android unit tests
         run: ./android/gradlew -p android :app:testDebugUnitTest
 
-      - name: Build Android APKs
-        run: ./android/gradlew -p android :app:assembleDebug :app:assembleRelease
+      - name: Build Android APK
+        run: ./android/gradlew -p android :app:assembleRelease
 
   macos:
     runs-on: macos-latest
