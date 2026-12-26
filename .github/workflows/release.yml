@@ -23,11 +23,27 @@ jobs:
           cache: gradle
           cache-dependency-path: android/gradle/libs.versions.toml
 
+      - name: Resolve version from tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected tag vMAJOR.MINOR.PATCH, got $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
+          VERSION_CODE=$((MAJOR * 1000000 + MINOR * 1000 + PATCH))
+          echo "APP_VERSION_NAME=$VERSION" >> "$GITHUB_ENV"
+          echo "APP_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+
       - name: Shared tests
         run: ./android/gradlew -p android :shared:jvmTest
 
       - name: Build Android APKs
-        run: ./android/gradlew -p android :app:assembleDebug :app:assembleRelease
+        run: |
+          ./android/gradlew -p android \
+            -PappVersionName="$APP_VERSION_NAME" \
+            -PappVersionCode="$APP_VERSION_CODE" \
+            :app:assembleDebug :app:assembleRelease
 
       - name: Collect APKs
         run: |
@@ -56,12 +72,26 @@ jobs:
           cache: gradle
           cache-dependency-path: android/gradle/libs.versions.toml
 
+      - name: Resolve version from tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected tag vMAJOR.MINOR.PATCH, got $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
+          VERSION_CODE=$((MAJOR * 1000000 + MINOR * 1000 + PATCH))
+          echo "APP_VERSION_NAME=$VERSION" >> "$GITHUB_ENV"
+          echo "APP_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+
       - name: Build macOS app
         run: |
           xcodebuild -project OpenCodeGoStatus.xcodeproj \
             -scheme OpenCodeGoStatus \
             -configuration Release \
             -derivedDataPath build/DerivedData \
+            MARKETING_VERSION="$APP_VERSION_NAME" \
+            CURRENT_PROJECT_VERSION="$APP_VERSION_CODE" \
             CODE_SIGNING_ALLOWED=NO build
           (cd build/DerivedData/Build/Products/Release && zip -q -r "$GITHUB_WORKSPACE/build/OpenCodeGoStatus-macOS.zip" OpenCodeGoStatus.app)
 

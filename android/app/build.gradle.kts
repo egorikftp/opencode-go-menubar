@@ -14,8 +14,9 @@ android {
         applicationId = "com.egoriku.opencodegostatus"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        // Release CI passes these from the vMAJOR.MINOR.PATCH tag; local builds keep defaults.
+        versionCode = providers.gradleProperty("appVersionCode").getOrElse("1").toInt()
+        versionName = providers.gradleProperty("appVersionName").getOrElse("0.1.0")
     }
 
     buildTypes {
