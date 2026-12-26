@@ -62,6 +62,7 @@ final class StatusModel: ObservableObject {
     @Published var extraUsage = false
     @Published var error: StatusError?
     @Published var lastUpdated: Date?
+    @Published var now = Date()
 
     @Published var signedIn: Bool
     @Published var oauthEmail: String?
@@ -98,6 +99,7 @@ final class StatusModel: ObservableObject {
     }
 
     private var timer: Timer?
+    private var clockTimer: Timer?
     private var signInTask: Task<Void, Never>?
 
     private var hasOAuth: Bool {
@@ -124,6 +126,9 @@ final class StatusModel: ObservableObject {
         oauthEmail = defaults.string(forKey: Self.oauthEmailKey)
         refresh()
         scheduleTimer()
+        clockTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.now = Date() }
+        }
     }
 
     private func scheduleTimer() {
@@ -448,6 +453,7 @@ enum UsagePalette {
 
 struct MeterRow: View {
     let w: UsageWindow
+    let now: Date
     @EnvironmentObject private var loc: Localization
 
     private var titleKey: String {
@@ -488,9 +494,21 @@ struct MeterRow: View {
             ProgressView(value: w.progress)
                 .progressViewStyle(.linear)
                 .tint(statusColor)
-            Label(loc.t("meter.resets", loc.date(resetsAt, dateStyle: .abbreviated, timeStyle: .shortened)), systemImage: "clock")
-                .font(.system(size: 10))
-                .foregroundStyle(.tertiary)
+            HStack(spacing: 4) {
+                Label(loc.t("meter.resets", loc.date(resetsAt, dateStyle: .abbreviated, timeStyle: .shortened)), systemImage: "clock")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.tertiary)
+                Spacer(minLength: 4)
+                Text(
+                    TimeFormatter().formatRemaining(
+                        fromEpochMillis: Int64(now.timeIntervalSince1970 * 1000),
+                        toEpochMillis: w.resetsAtEpochMillis,
+                        language: loc.language.rawValue,
+                    )
+                )
+                .font(.system(size: 10).monospacedDigit())
+                .foregroundStyle(statusColor)
+            }
         }
     }
 }
@@ -541,7 +559,7 @@ struct PanelView: View {
 
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(model.windows, id: \.id) { w in
-                    MeterRow(w: w)
+                    MeterRow(w: w, now: model.now)
                 }
             }
 
