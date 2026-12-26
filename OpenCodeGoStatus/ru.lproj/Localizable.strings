@@ -6,6 +6,7 @@
 "extra.on" = "Extra Usage включён — фолбэк на кредиты";
 "extra.off" = "Extra Usage выключен — блокировка после лимитов";
 "updated.at" = "Обновлено в %@";
+"stale.at" = "Прошлые данные · %@";
 "action.openConsole" = "Открыть консоль";
 "action.refresh" = "Обновить";
 "action.settings" = "Настройки";
@@ -34,6 +35,7 @@
 "interval.15m" = "15 минут";
 "interval.30m" = "30 минут";
 "interval.1h" = "1 час";
+"interval.1d" = "Раз в сутки";
 "meter.resets" = "Сброс %@";
 "error.notConfigured" = "Вход не выполнен — войдите или укажите API-ключ";
 "error.invalidKey" = "Неверный API-ключ";
