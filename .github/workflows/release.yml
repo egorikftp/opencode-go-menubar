@@ -36,7 +36,7 @@ jobs:
           echo "APP_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
 
       - name: Shared tests
-        run: ./android/gradlew -p android :shared:jvmTest
+        run: ./android/gradlew -p android :shared:jvmTest :app:testDebugUnitTest
 
       - name: Build Android APKs
         run: |
