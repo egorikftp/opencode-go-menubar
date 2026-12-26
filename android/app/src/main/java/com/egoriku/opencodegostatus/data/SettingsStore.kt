@@ -145,6 +145,50 @@ class SettingsStore(context: Context) {
             .apply()
     }
 
+    /**
+     * Persists an in-flight device authorization so returning from the browser
+     * (including after activity/process recreation) resumes polling instead of
+     * dropping the sign-in attempt.
+     */
+    fun savePendingDevice(device: DeviceAuthorization) {
+        securePrefs.edit().putString(KEY_PENDING_DEVICE_CODE, device.deviceCode).apply()
+        prefs.edit()
+            .putString(KEY_PENDING_USER_CODE, device.userCode)
+            .putString(KEY_PENDING_VERIFICATION_URL, device.verificationUrl)
+            .putLong(KEY_PENDING_EXPIRES_AT, device.expiresAtMillis)
+            .putLong(KEY_PENDING_INTERVAL, device.intervalSeconds)
+            .apply()
+    }
+
+    fun loadPendingDevice(): DeviceAuthorization? {
+        val deviceCode = securePrefs.getString(KEY_PENDING_DEVICE_CODE, null) ?: return null
+        val userCode = prefs.getString(KEY_PENDING_USER_CODE, null) ?: return null
+        val url = prefs.getString(KEY_PENDING_VERIFICATION_URL, null) ?: return null
+        val expiresAt = prefs.getLong(KEY_PENDING_EXPIRES_AT, 0L)
+        if (expiresAt <= System.currentTimeMillis()) {
+            clearPendingDevice()
+            return null
+        }
+        val interval = prefs.getLong(KEY_PENDING_INTERVAL, 5L).coerceAtLeast(1L)
+        return DeviceAuthorization(
+            deviceCode = deviceCode,
+            userCode = userCode,
+            verificationUrl = url,
+            expiresAtMillis = expiresAt,
+            intervalSeconds = interval,
+        )
+    }
+
+    fun clearPendingDevice() {
+        securePrefs.edit().remove(KEY_PENDING_DEVICE_CODE).apply()
+        prefs.edit()
+            .remove(KEY_PENDING_USER_CODE)
+            .remove(KEY_PENDING_VERIFICATION_URL)
+            .remove(KEY_PENDING_EXPIRES_AT)
+            .remove(KEY_PENDING_INTERVAL)
+            .apply()
+    }
+
     var thresholdAlerts: Boolean
         get() = prefs.getBoolean(KEY_THRESHOLD_ALERTS, false)
         set(value) = prefs.edit().putBoolean(KEY_THRESHOLD_ALERTS, value).apply()
@@ -217,6 +261,11 @@ class SettingsStore(context: Context) {
         private const val KEY_OAUTH_EXPIRES_AT = "oauth_expires_at_millis"
         private const val KEY_OAUTH_ORG_ID = "oauth_org_id"
         private const val KEY_OAUTH_EMAIL = "oauth_email"
+        private const val KEY_PENDING_DEVICE_CODE = "pending_device_code"
+        private const val KEY_PENDING_USER_CODE = "pending_device_user_code"
+        private const val KEY_PENDING_VERIFICATION_URL = "pending_device_url"
+        private const val KEY_PENDING_EXPIRES_AT = "pending_device_expires_at"
+        private const val KEY_PENDING_INTERVAL = "pending_device_interval"
         private const val KEY_LANGUAGE = "language"
         private const val KEY_THRESHOLD_ALERTS = "threshold_alerts"
         private const val KEY_WIDGET_FORMAT = "widget_format"

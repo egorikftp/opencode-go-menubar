@@ -106,6 +106,8 @@ final class StatusModel: ObservableObject {
     private var timer: Timer?
     private var clockTimer: Timer?
     private var signInTask: Task<Void, Never>?
+    private var signInAttempt = 0
+    private var refreshTask: Task<String, Error>?
 
     private var hasOAuth: Bool {
         !storedAccessToken.isEmpty || !storedRefreshToken.isEmpty
@@ -194,56 +196,89 @@ final class StatusModel: ObservableObject {
         signInError = nil
         deviceLogin = nil
         signInPending = true
+        signInAttempt += 1
+        let attempt = signInAttempt
         signInTask = Task { [weak self] in
             guard let self else { return }
             do {
                 let device = try await OAuthClient.requestDeviceCode()
+                guard attempt == self.signInAttempt else { return }
                 self.deviceLogin = device
                 if let url = URL(string: device.verificationUrl) {
                     NSWorkspace.shared.open(url)
                 }
-                var interval = device.intervalSeconds
+                let policy = DevicePollPolicy(
+                    expiresAtMillis: Int64(device.expiresAt.timeIntervalSince1970 * 1000),
+                    intervalSeconds: Int64(device.intervalSeconds)
+                )
+                var terminalError: String?
                 signInLoop: while !Task.isCancelled {
-                    if Date() >= device.expiresAt {
-                        self.signInError = "expired_token"
+                    let now = Int64(Date().timeIntervalSince1970 * 1000)
+                    if policy.isExpired(nowMillis: now) {
+                        terminalError = "expired_token"
                         break signInLoop
                     }
-                    try await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
-                    let result = try await OAuthClient.pollToken(deviceCode: device.deviceCode)
+                    let delayMillis = policy.nextDelayMillis(nowMillis: now)
+                    try await Task.sleep(nanoseconds: UInt64(max(0, delayMillis)) * 1_000_000)
+                    if policy.isExpired(nowMillis: Int64(Date().timeIntervalSince1970 * 1000)) {
+                        terminalError = "expired_token"
+                        break signInLoop
+                    }
+                    let result: OAuthTokenResult
+                    do {
+                        result = try await OAuthClient.pollToken(deviceCode: device.deviceCode)
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        // Transient network failure: keep polling until the code expires.
+                        continue signInLoop
+                    }
                     switch result.error {
                     case nil:
                         if let token = result.accessToken, !token.isEmpty,
-                           await self.completeSignIn(result) {
+                           self.completeSignIn(result) {
+                            guard attempt == self.signInAttempt else { return }
                             self.deviceLogin = nil
+                            self.signInError = nil
+                            self.signInPending = false
+                            self.signInTask = nil
                             self.refresh()
-                            break signInLoop
+                            return
                         }
-                        self.signInError = "invalid_response"
+                        terminalError = "invalid_response"
                         break signInLoop
                     case "authorization_pending":
-                        continue
+                        continue signInLoop
                     case "slow_down":
-                        interval += 5
+                        policy.slowDown()
+                        continue signInLoop
+                    case "invalid_response":
+                        continue signInLoop
                     default:
-                        self.signInError = result.errorDescription ?? result.error
+                        terminalError = result.errorDescription ?? result.error
                         break signInLoop
                     }
                 }
+                guard attempt == self.signInAttempt else { return }
+                self.signInError = terminalError
+                self.signInPending = false
+                self.deviceLogin = nil
+                self.signInTask = nil
             } catch is CancellationError {
                 // Cancelled by the user.
             } catch {
-                if !Task.isCancelled {
+                if !Task.isCancelled && attempt == self.signInAttempt {
                     self.signInError = error.localizedDescription
+                    self.signInPending = false
+                    self.deviceLogin = nil
+                    self.signInTask = nil
                 }
-            }
-            self.signInPending = false
-            if self.signInError != nil {
-                self.deviceLogin = nil
             }
         }
     }
 
     func cancelSignIn() {
+        signInAttempt += 1
         signInTask?.cancel()
         signInTask = nil
         signInPending = false
@@ -252,6 +287,7 @@ final class StatusModel: ObservableObject {
     }
 
     func signOut() {
+        signInAttempt += 1
         signInTask?.cancel()
         signInTask = nil
         signInPending = false
@@ -265,50 +301,83 @@ final class StatusModel: ObservableObject {
         refresh()
     }
 
-    private func completeSignIn(_ token: OAuthTokenResult) async -> Bool {
+    private func completeSignIn(_ token: OAuthTokenResult) -> Bool {
         guard let access = token.accessToken, !access.isEmpty else { return false }
         let refresh = token.refreshToken.flatMap { $0.isEmpty ? nil : $0 } ?? storedRefreshToken
         guard !refresh.isEmpty else { return false }
-        let email = await OAuthClient.fetchEmail(accessToken: access) ?? oauthEmail
+        // Persist tokens immediately; profile email lookup is best-effort and must not
+        // delay or block completing sign-in.
         saveOAuth(
             accessToken: access,
             refreshToken: refresh,
             expiresAt: Date().timeIntervalSince1970 + TimeInterval(token.expiresInSeconds),
             orgId: token.orgId ?? storedOrgId,
-            email: email
+            email: oauthEmail
         )
         signedIn = true
+        Task { [weak self] in
+            guard let email = await OAuthClient.fetchEmail(accessToken: access), !email.isEmpty else { return }
+            guard let self, self.storedAccessToken == access else { return }
+            self.oauthEmail = email
+            UserDefaults.standard.set(email, forKey: Self.oauthEmailKey)
+        }
         return true
     }
 
-    private func freshAccessToken(force: Bool) async throws -> String? {
+    private func freshAccessToken(force: Bool, staleToken: String? = nil) async throws -> String? {
         guard hasOAuth else { return nil }
-        let access = storedAccessToken
-        if !force, !access.isEmpty, storedExpiresAt > Date().timeIntervalSince1970 + 300 {
-            return access
+        let observedAccess = storedAccessToken
+        let expectedStale = staleToken ?? observedAccess
+        if !force, !observedAccess.isEmpty,
+           storedExpiresAt > Date().timeIntervalSince1970 + 300 {
+            return observedAccess
+        }
+        if force, !observedAccess.isEmpty, observedAccess != expectedStale,
+           storedExpiresAt > Date().timeIntervalSince1970 + 300 {
+            return observedAccess
+        }
+        // Refresh tokens are single-use and rotate. Share a single in-flight refresh
+        // so concurrent callers cannot invalidate each other with the same token.
+        if let existing = refreshTask {
+            return try await existing.value
         }
         let refresh = storedRefreshToken
         guard !refresh.isEmpty else {
             clearOAuthSession()
             throw AuthFailure("signed_out", signedOut: true)
         }
-        let (status, result) = try await OAuthClient.refresh(refreshToken: refresh)
-        if status == 401 || result.error == "invalid_grant" {
-            clearOAuthSession()
-            throw AuthFailure("signed_out", signedOut: true)
+        let task = Task { [weak self] () throws -> String in
+            guard let self else { throw AuthFailure("signed_out", signedOut: true) }
+            let (status, result) = try await OAuthClient.refresh(refreshToken: refresh)
+            if status == 401 || result.error == "invalid_grant" {
+                // Only clear the session if the refresh token we used is still stored;
+                // otherwise another refresh already rotated it.
+                if self.storedRefreshToken == refresh {
+                    self.clearOAuthSession()
+                    throw AuthFailure("signed_out", signedOut: true)
+                }
+                let latest = self.storedAccessToken
+                if !latest.isEmpty, self.storedExpiresAt > Date().timeIntervalSince1970 + 300 {
+                    return latest
+                }
+                throw AuthFailure("signed_out", signedOut: true)
+            }
+            guard status == 200, let newAccess = result.accessToken, !newAccess.isEmpty else {
+                throw AuthFailure(result.errorDescription ?? result.error ?? "HTTP \(status)")
+            }
+            let rotated = result.refreshToken.flatMap { $0.isEmpty ? nil : $0 } ?? refresh
+            self.saveOAuth(
+                accessToken: newAccess,
+                refreshToken: rotated,
+                expiresAt: Date().timeIntervalSince1970 + TimeInterval(result.expiresInSeconds),
+                orgId: result.orgId ?? self.storedOrgId,
+                email: self.oauthEmail
+            )
+            return newAccess
         }
-        guard status == 200, let newAccess = result.accessToken, !newAccess.isEmpty else {
-            throw AuthFailure(result.errorDescription ?? result.error ?? "HTTP \(status)")
-        }
-        let rotated = result.refreshToken.flatMap { $0.isEmpty ? nil : $0 } ?? refresh
-        saveOAuth(
-            accessToken: newAccess,
-            refreshToken: rotated,
-            expiresAt: Date().timeIntervalSince1970 + TimeInterval(result.expiresInSeconds),
-            orgId: result.orgId ?? storedOrgId,
-            email: oauthEmail
-        )
-        return newAccess
+        refreshTask = task
+        defer { refreshTask = nil }
+        return try await task.value
     }
 
     // MARK: Status refresh
@@ -364,7 +433,7 @@ final class StatusModel: ObservableObject {
                             }
                             if needsRefreshRetry {
                                 do {
-                                    if let refreshed = try await freshAccessToken(force: true) {
+                                    if let refreshed = try await freshAccessToken(force: true, staleToken: token) {
                                         outcome = await fetchStatus(token: refreshed, orgId: storedOrgId)
                                     }
                                 } catch let failure as AuthFailure where failure.signedOut {
