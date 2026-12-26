@@ -53,6 +53,7 @@ final class StatusModel: ObservableObject {
         RefreshOption(key: "interval.15m", seconds: 900),
         RefreshOption(key: "interval.30m", seconds: 1800),
         RefreshOption(key: "interval.1h", seconds: 3600),
+        RefreshOption(key: "interval.1d", seconds: 86400),
     ]
 
     @Published var windows: [UsageWindow] = []
@@ -114,7 +115,7 @@ final class StatusModel: ObservableObject {
             keys: [Self.apiKeyKey, Self.oauthAccessKey, Self.oauthRefreshKey]
         )
         let stored = defaults.double(forKey: Self.refreshIntervalKey)
-        refreshInterval = stored > 0 ? stored : 1800
+        refreshInterval = stored > 0 ? stored : 86400
         menuBarFormat = defaults.string(forKey: Self.menuBarFormatKey)
             .flatMap(MenuBarFormat.init(rawValue:)) ?? .rings
         apiKey = KeychainStore.read(Self.apiKeyKey) ?? ""
@@ -554,8 +555,11 @@ struct PanelView: View {
 
             HStack(spacing: 6) {
                 if let t = model.lastUpdated {
-                    Text(loc.t("updated.at", loc.date(t, dateStyle: .omitted, timeStyle: .shortened)))
-                        .font(.caption2).monospacedDigit().foregroundStyle(.tertiary)
+                    let stale = model.error != nil && !model.windows.isEmpty
+                    let time = loc.date(t, dateStyle: .omitted, timeStyle: .shortened)
+                    Text(stale ? loc.t("stale.at", time) : loc.t("updated.at", time))
+                        .font(.caption2).monospacedDigit()
+                        .foregroundStyle(stale ? AnyShapeStyle(UsagePalette.warning) : AnyShapeStyle(.tertiary))
                 }
                 Spacer()
                 iconButton("safari", loc.t("action.openConsole")) {

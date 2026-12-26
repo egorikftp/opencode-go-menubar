@@ -6,6 +6,7 @@
 "extra.on" = "Extra Usage is on — fallback to credits";
 "extra.off" = "Extra Usage is off — blocked after limits";
 "updated.at" = "Updated at %@";
+"stale.at" = "Old data · %@";
 "action.openConsole" = "Open console";
 "action.refresh" = "Refresh";
 "action.settings" = "Settings";
@@ -34,6 +35,7 @@
 "interval.15m" = "15 minutes";
 "interval.30m" = "30 minutes";
 "interval.1h" = "1 hour";
+"interval.1d" = "Once a day";
 "meter.resets" = "Resets %@";
 "error.notConfigured" = "Not signed in — sign in or add an API key";
 "error.invalidKey" = "Invalid API key";
