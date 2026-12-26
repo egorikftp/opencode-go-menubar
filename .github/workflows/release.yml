@@ -9,8 +9,8 @@ permissions:
   contents: write
 
 jobs:
-  release:
-    runs-on: macos-latest
+  android:
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,6 +29,33 @@ jobs:
       - name: Build Android APKs
         run: ./android/gradlew -p android :app:assembleDebug :app:assembleRelease
 
+      - name: Collect APKs
+        run: |
+          mkdir -p release-artifacts
+          cp android/app/build/outputs/apk/debug/app-debug.apk "release-artifacts/OpenCodeGo-debug-${GITHUB_REF_NAME}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "release-artifacts/OpenCodeGo-${GITHUB_REF_NAME}.apk"
+          ls -lh release-artifacts
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-artifacts
+          path: release-artifacts/*
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+          cache-dependency-path: android/gradle/libs.versions.toml
+
       - name: Build macOS app
         run: |
           xcodebuild -project OpenCodeGoStatus.xcodeproj \
@@ -38,13 +65,22 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build
           (cd build/DerivedData/Build/Products/Release && zip -q -r "$GITHUB_WORKSPACE/build/OpenCodeGoStatus-macOS.zip" OpenCodeGoStatus.app)
 
-      - name: Collect artifacts
-        run: |
-          mkdir -p release-artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk "release-artifacts/OpenCodeGo-debug-${GITHUB_REF_NAME}.apk"
-          cp android/app/build/outputs/apk/release/app-release.apk "release-artifacts/OpenCodeGo-${GITHUB_REF_NAME}.apk"
-          cp build/OpenCodeGoStatus-macOS.zip release-artifacts/
-          ls -lh release-artifacts
+      - name: Upload macOS app
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-artifacts
+          path: build/OpenCodeGoStatus-macOS.zip
+
+  publish:
+    needs: [android, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "*-artifacts"
+          path: release-artifacts
+          merge-multiple: true
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
