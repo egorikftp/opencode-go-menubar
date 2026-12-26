@@ -1,6 +1,9 @@
 package com.egoriku.opencodegostatus.data
 
 import android.content.Context
+import android.content.SharedPreferences
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import com.egoriku.opencodego.domain.StatusParser
 import com.egoriku.opencodego.domain.StatusSnapshot
 
@@ -41,18 +44,47 @@ data class WidgetState(
 class SettingsStore(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val securePrefs: SharedPreferences by lazy {
+        val masterKey = MasterKey.Builder(appContext)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+            .build()
+        EncryptedSharedPreferences.create(
+            appContext,
+            SECURE_PREFS_NAME,
+            masterKey,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+        )
+    }
+
+    init {
+        migrateLegacySecrets()
+    }
+
+    private fun migrateLegacySecrets() {
+        listOf(KEY_API_KEY, KEY_OAUTH_ACCESS, KEY_OAUTH_REFRESH).forEach { key ->
+            val legacy = prefs.getString(key, null)
+            if (legacy != null) {
+                if (legacy.isNotEmpty() && securePrefs.getString(key, null) == null) {
+                    securePrefs.edit().putString(key, legacy).apply()
+                }
+                prefs.edit().remove(key).apply()
+            }
+        }
+        prefs.edit().remove("refreshing").apply()
+    }
 
     var apiKey: String
-        get() = prefs.getString(KEY_API_KEY, "").orEmpty()
-        set(value) = prefs.edit().putString(KEY_API_KEY, value).apply()
+        get() = securePrefs.getString(KEY_API_KEY, "").orEmpty()
+        set(value) = securePrefs.edit().putString(KEY_API_KEY, value).apply()
 
     var oauthAccessToken: String
-        get() = prefs.getString(KEY_OAUTH_ACCESS, "").orEmpty()
-        set(value) = prefs.edit().putString(KEY_OAUTH_ACCESS, value).apply()
+        get() = securePrefs.getString(KEY_OAUTH_ACCESS, "").orEmpty()
+        set(value) = securePrefs.edit().putString(KEY_OAUTH_ACCESS, value).apply()
 
     var oauthRefreshToken: String
-        get() = prefs.getString(KEY_OAUTH_REFRESH, "").orEmpty()
-        set(value) = prefs.edit().putString(KEY_OAUTH_REFRESH, value).apply()
+        get() = securePrefs.getString(KEY_OAUTH_REFRESH, "").orEmpty()
+        set(value) = securePrefs.edit().putString(KEY_OAUTH_REFRESH, value).apply()
 
     var oauthExpiresAtMillis: Long
         get() = prefs.getLong(KEY_OAUTH_EXPIRES_AT, 0L)
@@ -79,9 +111,11 @@ class SettingsStore(context: Context) {
         orgId: String?,
         email: String?,
     ) {
-        prefs.edit()
+        securePrefs.edit()
             .putString(KEY_OAUTH_ACCESS, accessToken)
             .putString(KEY_OAUTH_REFRESH, refreshToken)
+            .apply()
+        prefs.edit()
             .putLong(KEY_OAUTH_EXPIRES_AT, expiresAtMillis)
             .putString(KEY_OAUTH_ORG_ID, orgId)
             .putString(KEY_OAUTH_EMAIL, email)
@@ -89,9 +123,11 @@ class SettingsStore(context: Context) {
     }
 
     fun clearOAuth() {
-        prefs.edit()
+        securePrefs.edit()
             .remove(KEY_OAUTH_ACCESS)
             .remove(KEY_OAUTH_REFRESH)
+            .apply()
+        prefs.edit()
             .remove(KEY_OAUTH_EXPIRES_AT)
             .remove(KEY_OAUTH_ORG_ID)
             .remove(KEY_OAUTH_EMAIL)
@@ -153,6 +189,7 @@ class SettingsStore(context: Context) {
 
     companion object {
         const val PREFS_NAME = "opencode_go_settings"
+        private const val SECURE_PREFS_NAME = "opencode_go_secure_settings"
         const val DEFAULT_REFRESH_INTERVAL = 1440
         val REFRESH_INTERVAL_OPTIONS = listOf(1440, 15, 30, 60, 180)
 

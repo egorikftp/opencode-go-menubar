@@ -77,7 +77,7 @@ Both apps sign in with your OpenCode account by default, using the OAuth 2.0 dev
 
 Alternatively, paste an OpenCode Go **API key (fallback)** in Settings. OAuth is used first when connected; the API key is used when OAuth is not connected or the OAuth session is rejected. Network and server errors do not silently switch accounts.
 
-On macOS tokens and the key are stored in `UserDefaults`; on Android they are stored in app-private `SharedPreferences`.
+On macOS tokens and the key are stored in the local Keychain; on Android they are stored in `EncryptedSharedPreferences` backed by the Android Keystore.
 
 ## Privacy
 
