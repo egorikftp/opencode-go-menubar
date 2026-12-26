@@ -661,6 +661,33 @@ struct SettingsView: View {
     @EnvironmentObject private var loc: Localization
     @Binding var showSettings: Bool
     @State private var keyAtOpen = ""
+    @State private var updateStatus: String?
+    @State private var latestRelease: LatestRelease?
+    @State private var checkingUpdates = false
+
+    private var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1.0"
+    }
+
+    private func checkUpdates() {
+        guard !checkingUpdates else { return }
+        checkingUpdates = true
+        updateStatus = nil
+        latestRelease = nil
+        Task {
+            let result = await UpdateChecker.latest(currentVersion: appVersion)
+            switch result {
+            case .available(let release):
+                latestRelease = release
+                updateStatus = loc.t("updates.available", release.tag)
+            case .upToDate:
+                updateStatus = loc.t("updates.upToDate")
+            case .failed:
+                updateStatus = loc.t("updates.failed")
+            }
+            checkingUpdates = false
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -811,6 +838,32 @@ struct SettingsView: View {
                 .labelsHidden()
                 .pickerStyle(.menu)
                 .fixedSize()
+            }
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(loc.t("settings.about")).font(.system(size: 12, weight: .semibold))
+                Text(loc.t("settings.version", appVersion))
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                HStack(spacing: 8) {
+                    Button(loc.t("updates.check")) { checkUpdates() }
+                        .controlSize(.small)
+                        .disabled(checkingUpdates)
+                    if let release = latestRelease {
+                        Button(loc.t("updates.download", release.tag)) {
+                            NSWorkspace.shared.open(release.url)
+                        }
+                        .controlSize(.small)
+                    }
+                }
+                if let status = updateStatus {
+                    Text(status)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .onAppear { keyAtOpen = model.apiKey }
