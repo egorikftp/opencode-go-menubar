@@ -34,6 +34,13 @@
 "settings.alerts" = "Notify at 70% / 90%";
 "alerts.hint" = "System notification when a usage window crosses a threshold";
 "alert.threshold" = "%@ is at %@%% of its limit";
+"settings.about" = "About";
+"settings.version" = "Version %@";
+"updates.check" = "Check for updates";
+"updates.available" = "Update available: %@";
+"updates.download" = "Download %@";
+"updates.upToDate" = "You are up to date";
+"updates.failed" = "Could not check for updates";
 "interval.5m" = "5 minutes";
 "interval.15m" = "15 minutes";
 "interval.30m" = "30 minutes";

@@ -34,6 +34,13 @@
 "settings.alerts" = "Уведомлять при 70% / 90%";
 "alerts.hint" = "Системное уведомление при превышении порога использования";
 "alert.threshold" = "%@: использовано %@%% лимита";
+"settings.about" = "О приложении";
+"settings.version" = "Версия %@";
+"updates.check" = "Проверить обновления";
+"updates.available" = "Доступно обновление: %@";
+"updates.download" = "Скачать %@";
+"updates.upToDate" = "Обновлений нет";
+"updates.failed" = "Не удалось проверить обновления";
 "interval.5m" = "5 минут";
 "interval.15m" = "15 минут";
 "interval.30m" = "30 минут";

@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.glance.appwidget.updateAll
 import com.egoriku.opencodego.domain.UsageLevel
+import com.egoriku.opencodego.domain.VersionComparator
 import com.egoriku.opencodego.domain.UsageWindow as DomainUsageWindow
 import com.egoriku.opencodegostatus.data.AppLanguage
 import com.egoriku.opencodegostatus.data.AppStrings
@@ -74,6 +75,8 @@ import com.egoriku.opencodegostatus.data.Localization
 import com.egoriku.opencodegostatus.data.SettingsStore
 import com.egoriku.opencodegostatus.data.StatusRepository
 import com.egoriku.opencodegostatus.data.WidgetFormat
+import com.egoriku.opencodegostatus.data.UpdateChecker
+import com.egoriku.opencodegostatus.data.LatestRelease
 import com.egoriku.opencodegostatus.data.WidgetScheduler
 import com.egoriku.opencodegostatus.data.WidgetState
 import com.egoriku.opencodegostatus.widget.OpenCodeGoWidget
@@ -127,6 +130,13 @@ class MainActivity : ComponentActivity() {
             var signInPending by remember { mutableStateOf(false) }
             var signInError by remember { mutableStateOf<String?>(null) }
             var signInJob by remember { mutableStateOf<Job?>(null) }
+            var updateStatus by remember { mutableStateOf<String?>(null) }
+            var latestRelease by remember { mutableStateOf<LatestRelease?>(null) }
+            val currentVersion = remember {
+                runCatching {
+                    appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName
+                }.getOrNull() ?: "0.1.0"
+            }
             val scope = rememberCoroutineScope()
 
             val strings = remember(language) {
@@ -248,6 +258,23 @@ class MainActivity : ComponentActivity() {
                     nowMillis = nowMillis,
                     refreshing = refreshing,
                     saved = saved,
+                    version = currentVersion,
+                    updateStatus = updateStatus,
+                    latestRelease = latestRelease,
+                    onCheckUpdates = {
+                        scope.launch {
+                            val release = UpdateChecker.latest()
+                            latestRelease = release?.takeIf {
+                                VersionComparator().isNewer(it.tag, currentVersion)
+                            }
+                            updateStatus = when {
+                                release == null -> strings.updateError
+                                latestRelease != null -> strings.updateAvailable(release.tag)
+                                else -> strings.updateUpToDate
+                            }
+                        }
+                    },
+                    onOpenRelease = { latestRelease?.let { openUrl(it.url) } },
                     onApiKeyChange = {
                         apiKey = it
                         saved = false
@@ -412,6 +439,11 @@ private fun SettingsScreen(
     nowMillis: Long,
     refreshing: Boolean,
     saved: Boolean,
+    version: String,
+    updateStatus: String?,
+    latestRelease: LatestRelease?,
+    onCheckUpdates: () -> Unit,
+    onOpenRelease: () -> Unit,
     onApiKeyChange: (String) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
     onIntervalChange: (Int) -> Unit,
@@ -620,6 +652,27 @@ private fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(strings.console)
+            }
+
+            Text(
+                text = strings.appVersion(version),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(onClick = onCheckUpdates, modifier = Modifier.fillMaxWidth()) {
+                Text(strings.actionCheckUpdates)
+            }
+            if (updateStatus != null) {
+                Text(
+                    text = updateStatus,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (latestRelease != null) {
+                TextButton(onClick = onOpenRelease) {
+                    Text(strings.updateAvailable(latestRelease.tag))
+                }
             }
 
             Spacer(Modifier.height(8.dp))
